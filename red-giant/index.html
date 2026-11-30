@@ -14,7 +14,7 @@
   /* HUD */
   #hud{position:fixed;inset:0;pointer-events:none}
   #counters{position:absolute;top:10px;right:12px;display:flex;gap:8px;flex-wrap:wrap;max-width:62vw}
-  .pill{background:var(--panel);border:2px solid rgba(255,255,255,.5);border-radius:999px;padding:4px 14px;font-size:22px;
+  .pill{background:var(--panel);border:2px solid rgba(255,255,255,.5);border-radius:999px;padding:3px 11px;font-size:18px;
     font-weight:800;display:flex;align-items:center;gap:6px;text-shadow:0 2px 0 #000a;transition:transform .15s}
   .pill.bump{transform:scale(1.25)}
   .studicon{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#c8ccd6 45%,#8a90a0);
@@ -23,7 +23,7 @@
     border:2px solid rgba(255,255,255,.4)}
   #charName{font-size:20px;font-weight:800}
   #charPow{font-size:14px;opacity:.9;margin-top:2px}
-  #fuelWrap{height:8px;background:#0006;border-radius:5px;margin-top:6px;overflow:hidden}
+  #fuelWrap{display:none;height:8px;background:#0006;border-radius:5px;margin-top:6px;overflow:hidden}
   #fuel{height:100%;width:100%;background:linear-gradient(90deg,#ff9800,#ffd54f)}
   #mini{position:absolute;top:10px;left:10px;width:150px;height:150px;border-radius:14px;border:2px solid rgba(255,255,255,.6);
     background:#0004}
@@ -42,6 +42,7 @@
     border-radius:12px;padding:6px 10px;cursor:pointer}
   #bubble{position:fixed;transform:translate(-50%,-100%);background:#fff;color:#222;font-size:19px;font-weight:700;padding:10px 16px;
     border-radius:18px;max-width:300px;text-align:center;pointer-events:none;box-shadow:0 4px 0 #0003;display:none}
+  .bub2{position:fixed;transform:translate(-50%,-100%);background:#fff59d;color:#333;font-size:16px;font-weight:800;padding:6px 12px;border-radius:14px;pointer-events:none;display:none;white-space:nowrap;box-shadow:0 3px 0 #0003}
   #bubble:after{content:"";position:absolute;bottom:-12px;left:50%;margin-left:-10px;border:12px solid transparent;border-top-color:#fff;border-bottom:0}
   /* touch */
   #touch{position:fixed;inset:0;pointer-events:none}
@@ -85,9 +86,12 @@
 <div id="hud" class="hidden">
   <div id="counters">
     <div class="pill" id="pStud"><span class="studicon"></span><b id="studN">0</b></div>
-    <div class="pill" id="pGold">⭐ <b id="goldN">0</b>/10</div>
+    <div class="pill" id="pGold">⭐ <b id="goldN">0</b>/13</div>
     <div class="pill" id="pRed">🟥 <b id="redN">0</b>/5</div>
     <div class="pill" id="pGreen">🟩 <b id="greenN">0</b>/5</div>
+    <div class="pill" id="pCoin">🔴 <b id="coinN">0</b>/20</div>
+    <div class="pill" id="pBal">🎈 <b id="balN">0</b>/15</div>
+    <div class="pill" id="pShell">🐚 <b id="shellN">0</b>/12</div>
   </div>
   <div id="charBox"><div id="charName"></div><div id="charPow"></div><div id="fuelWrap"><div id="fuel"></div></div></div>
   <canvas id="mini" width="150" height="150"></canvas>
@@ -97,6 +101,7 @@
   <div id="prog"><div id="progIn"></div></div>
 </div>
 <div id="bubble"></div>
+<div id="bubble2" class="bub2"></div>
 
 <div id="touch" class="hidden">
   <div id="joy"><div id="knob"></div></div>
@@ -108,7 +113,7 @@
 <div id="menu" class="ov">
   <h1>עולם הענק האדום</h1>
   <p style="font-size:clamp(18px,3vw,26px)">לחקור, לאסוף ולבנות — עם הענק האדום והענק הירוק!</p>
-  <p>הענקים איבדו את חלקי הלגו שלהם. מצאו אותם, אספו מטבעות לגו ו־10 לבני זהב, ובנו דברים חדשים.<br>אין אויבים ואי אפשר להיפגע — רק כיף!</p>
+  <p>הענקים איבדו את חלקי הלגו שלהם. מצאו אותם, אספו מטבעות לגו, בלונים, צדפים ו־13 לבני זהב, ובנו דברים חדשים.<br>בובספוג הוא החבר שעוזר לכם לאסוף! 🧽<br>אין אויבים ואי אפשר להיפגע — רק כיף!</p>
   <div class="row"><button class="btn focusable" id="bStart">התחל לשחק</button></div>
   <p class="keys">מקלדת: WASD/חיצים לזוז • רווח לקפוץ (להחזיק = לטוס) • E או J פעולה • Q/Tab דמות הבאה • C בחירת דמות • גרירת עכבר או Z/X מסובבים מצלמה</p>
   <p class="keys">🎮 שלט: סטיק שמאלי לזוז • סטיק ימני מצלמה • A קפיצה • X פעולה • LB/RB החלפת דמות • Y בחירת דמות • Start עצירה</p>
@@ -133,7 +138,7 @@
 
 <div id="win" class="ov hidden">
   <h1 style="color:#ffd23f;text-shadow:0 5px 0 #8a6d00">🏆 כל הכבוד! 🏆</h1>
-  <h2>מצאת את כל 10 לבני הזהב!</h2>
+  <h2>מצאת את כל 13 לבני הזהב!</h2>
   <p id="winStats"></p>
   <div class="row"><button class="btn green focusable" id="bKeep">להמשיך לחקור</button></div>
 </div>
@@ -386,10 +391,10 @@ const CHARS = [
   { id: 'sponge', name: 'בובספוג', speed: 9, jump: 13, dbl: true, float: true, pow: '⏫ קפיצה כפולה • 🫧 ריחוף', build: buildSponge },
   { id: 'krabs', name: 'מר קראב', speed: 8.5, jump: 12.5, magnet: 3.2, pow: '🧲 מושך מטבעות מרחוק', build: buildKrabs },
   { id: 'tony', name: 'טוני סטארק', speed: 10.5, jump: 13, suit: true, pow: '⚡ הכי מהיר • פעולה = חליפה וטיסה', build: () => minifig({ legs: '#34507f', feet: '#222', hips: '#2b2b2b', torso: '#1c1c1c', arms: '#1c1c1c', hands: '#f0c08a', headColor: '#f0c08a', face: FACES.tony(), hair: '#3b2412', reactor: true }) },
-  { id: 'mk7', name: 'מארק 7', speed: 9, jump: 13, fly: true, pow: '✈️ טס', build: iron({ legs: '#c4161c', feet: '#e8b923', hips: '#e8b923', torso: '#c4161c', arms: '#c4161c', hands: '#e8b923', headColor: '#c4161c', gold: '#e8b923', pods: '#e8b923' }) },
-  { id: 'hulk', name: 'הלק באסטר', speed: 8, jump: 12.5, strong: true, pow: '💪 חזק — מזיז בלוקים כסופים', build: iron({ scale: 1.5, wide: 1.25, armScale: [1.35, 1.35], legs: '#a8101a', feet: '#c9971a', hips: '#c9971a', torso: '#a8101a', arms: '#a8101a', hands: '#c9971a', headColor: '#a8101a', gold: '#c9971a', flames: false }) },
-  { id: 'mk34', name: 'מארק 34', speed: 8.5, jump: 13, fly: true, strong: true, pow: '✈️ טס • 💪 חזק', build: iron({ armScale: [1, 1.7], legs: '#a8141c', feet: '#a8b0b8', hips: '#a8b0b8', torso: '#a8141c', arms: '#a8b0b8', hands: '#c3c9cf', headColor: '#a8141c', gold: '#b8c0c8' }) },
-  { id: 'mk43', name: 'מארק 43', speed: 9.5, jump: 13.5, fly: true, flyFast: true, pow: '✈️ טס הכי מהר', build: iron({ legs: '#b0101a', feet: '#f0c040', hips: '#f0c040', torso: '#b0101a', arms: '#f0c040', hands: '#b0101a', headColor: '#b0101a', gold: '#f0c040' }) },
+  { id: 'mk7', name: 'מארק 7', speed: 9, jump: 13, fly: true, pow: '✈️ טס בלי הגבלה', build: iron({ legs: '#c4161c', feet: '#e8b923', hips: '#e8b923', torso: '#c4161c', arms: '#c4161c', hands: '#e8b923', headColor: '#c4161c', gold: '#e8b923', pods: '#e8b923' }) },
+  { id: 'hulk', name: 'הלק באסטר', speed: 8, jump: 12.5, strong: true, fly: true, flyHigh: true, pow: '🚀 טס הכי גבוה • 💪 חזק', build: iron({ scale: 1.5, wide: 1.25, armScale: [1.35, 1.35], legs: '#a8101a', feet: '#c9971a', hips: '#c9971a', torso: '#a8101a', arms: '#a8101a', hands: '#c9971a', headColor: '#a8101a', gold: '#c9971a' }) },
+  { id: 'mk34', name: 'מארק 34', speed: 8.5, jump: 13, fly: true, strong: true, pow: '✈️ טס בלי הגבלה • 💪 חזק', build: iron({ armScale: [1, 1.7], legs: '#a8141c', feet: '#a8b0b8', hips: '#a8b0b8', torso: '#a8141c', arms: '#a8b0b8', hands: '#c3c9cf', headColor: '#a8141c', gold: '#b8c0c8' }) },
+  { id: 'mk43', name: 'מארק 43', speed: 9.5, jump: 13.5, fly: true, flyFast: true, pow: '✈️ טס הכי מהר בלי הגבלה', build: iron({ legs: '#b0101a', feet: '#f0c040', hips: '#f0c040', torso: '#b0101a', arms: '#f0c040', hands: '#b0101a', headColor: '#b0101a', gold: '#f0c040' }) },
   { id: 'patrick', name: 'פטריק', speed: 8, jump: 12.5, strong: true, pow: '💪 חזק — מזיז בלוקים כסופים', build: buildPatrick },
 ];
 const TONY_SUIT = iron({ legs: '#b3121b', feet: '#d4a017', hips: '#d4a017', torso: '#b3121b', arms: '#b3121b', hands: '#d4a017', headColor: '#b3121b', gold: '#d4a017' });
@@ -400,7 +405,7 @@ const TONY_SUIT = iron({ legs: '#b3121b', feet: '#d4a017', hips: '#d4a017', tors
 const world = new THREE.Group(); scene.add(world);
 const solids = [];          // {minX,maxX,minY,maxY,minZ,maxZ}
 const studInst = [];        // instanced decorative studs [x,y,z,color]
-const S = { studs: 0, gold: new Set(), redFound: 0, greenFound: 0, redGiven: 0, greenGiven: 0, opened: new Set(), built: new Set(), pushed: new Set(), pickups: new Set() };
+const S = { studs: 0, gold: new Set(), redFound: 0, greenFound: 0, redGiven: 0, greenGiven: 0, opened: new Set(), built: new Set(), pushed: new Set(), pickups: new Set(), setCount: { coin: 0, balloon: 0, shell: 0 }, coinsGiven: false };
 
 function addSolid(x0, x1, y0, y1, z0, z1) { const s = { minX: x0, maxX: x1, minY: y0, maxY: y1, minZ: z0, maxZ: z1 }; solids.push(s); return s; }
 // brick: x,z = center, y = bottom
@@ -618,7 +623,7 @@ function buildWorld() {
   // trees / flowers / gifts
   [[-38, 30], [-15, 34], [12, 36], [38, 40], [-40, -8], [40, 12], [-12, -38], [14, -36], [-38, 56], [10, 60], [30, 64], [-20, 70], [36, -60], [-34, -66], [20, -80], [-10, -86], [40, 90], [-30, 95], [5, 100]].forEach(p => tree(p[0], p[1], 0.8 + srand() * 0.5));
   const fc = ['#ff6b9a', '#ff922b', '#cc5de8', '#ffd43b', '#ff4d4d'];
-  for (let i = 0; i < 26; i++) { const x = sr(-40, 40), z = sr(-30, 110); if (Math.abs(x) < 6 || Math.abs(z) < 6) continue; addFlower(x, z, fc[i % 5]); }
+  for (let i = 0; i < 46; i++) { const x = sr(-40, 40), z = sr(-30, 110); if (Math.abs(x) < 6 || Math.abs(z) < 6) continue; addFlower(x, z, fc[i % 5]); }
   addGift('gf1', 8, 0, 26, '#e64980', 12); addGift('gf2', -10, 0, 48, '#4dabf7', 10); addGift('gf3', 30, 0, 52, '#9775fa', 15);
   addGift('gf4', -36, 0, 78, '#ff922b', 'r4'); addGift('gf5', 18, 0, -26, '#20c997', 10);
   house(24, 80, 8, 7, 5, '#a5d8ff', '#1c7ed6'); house(-24, 44, 7, 7, 4, '#ffc9c9', '#c92a2a');
@@ -689,12 +694,150 @@ function buildWorld() {
   studRow(-48, 0, -105, 0, 14); studRow(48, 6, 110, 6, 16, 0.7);
   studRing(0, 10, 4, 12); studRing(-75, 5, 5, 14); studRing(80, 20, 3, 10);
   for (let i = 0; i < 40; i++) { const x = sr(-110, 110), z = sr(-110, 110); addStud(x, 0.7, z, i % 9 === 0 ? 100 : 10, null, 'rnd' + i); }
+  // lots more studs: clusters all over the island (not inside buildings)
+  for (let i = 0; i < 70; i++) {
+    const x = sr(-108, 108), z = sr(-108, 108); if (insideSolid(x, z)) continue;
+    const kind = i % 3;
+    if (kind === 0) studRing(x, z, 1.6, 7, 0.7, i % 10 === 0 ? 100 : 10);
+    else if (kind === 1) { const a = sr(0, PI); studRow(x, z, x + Math.cos(a) * 8, z + Math.sin(a) * 8, 6); }
+    else addStud(x, 0.7, z, randomStudValue(), null, 'cl' + i);
+  }
+  // rooftop stud stashes
+  for (const so of solids.slice()) if (so.maxY > 4 && so.maxY < 40 && (so.maxX - so.minX) >= 6 && (so.maxZ - so.minZ) >= 6) studRing((so.minX + so.maxX) / 2, (so.minZ + so.maxZ) / 2, 2, 8, so.maxY + 0.7, 100);
+  // stud rings in the sky for fliers
+  [[0, 0, 18], [-60, -60, 22], [70, -30, 26], [-30, 70, 20], [50, 80, 24], [92, -70, 40], [-90, 40, 30], [20, -90, 34]].forEach(([x, z, y]) => studRing(x, z, 3.5, 12, y, 100));
+  addStud(0, 60, 0, 1000, null, 'skyBlue'); addStud(-100, 50, -100, 1000, null, 'skyBlue2'); addStud(100, 55, 100, 1000, null, 'skyBlue3');
+  // collectible sets
+  [[12, 0, 15], [-14, 0, 22], [36, 0, 44], [-40, 0, -20], [12, 0, -64], [-22, 0, 88], [40, 0, -80], [-30, 0, -95], [-60, 0, -90], [-95, 0, -30],
+   [-55, 0, 40], [-105, 0, 95], [-90, 6.6, 56], [-75, 0, -5], [55, 0, -10], [90, 0, 22], [108, 0, 60], [70, 0, -55], [96, 0, -38], [88, 8, 43]].forEach((p, i) => addSetItem('coin', 'coin' + i, ...p));
+  [[0, 22, 0], [30, 26, -40], [-30, 24, 40], [-70, 30, -60], [-90, 20, 10], [-60, 35, 80], [60, 28, -20], [90, 38, 10], [100, 46, -70], [70, 24, 60],
+   [20, 32, 90], [-20, 28, -80], [45, 20, 30], [-45, 26, -40], [0, 50, -100]].forEach((p, i) => addSetItem('balloon', 'bal' + i, ...p));
+  [[-50, -100], [-65, -80], [-85, -95], [-105, -70], [-58, -40], [-95, -5], [-110, 30], [-70, 45], [-50, 60], [-80, 85], [-100, 105], [-62, 108]].forEach((p, i) => addSetItem('shell', 'shell' + i, p[0], 0, p[1]));
   for (let i = 0; i < 6; i++) clouds.push(cloud(sr(-100, 100), sr(35, 50), sr(-100, 100)));
   // world stud instances
   const inst = new THREE.InstancedMesh(GEO.stud, new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 70 }), studInst.length);
   const mtx = new THREE.Matrix4(), col = new THREE.Color();
   studInst.forEach((s, i) => { mtx.makeTranslation(s[0], s[1], s[2]); inst.setMatrixAt(i, mtx); inst.setColorAt(i, col.set(s[3])); });
   inst.castShadow = true; inst.receiveShadow = true; world.add(inst);
+}
+
+// =====================================================================
+//  COLLECTIBLE SETS (coins of the Red Giant, balloons, seashells)
+// =====================================================================
+function insideSolid(x, z) { return solids.some(s => s.minY < 1.5 && x > s.minX - 0.8 && x < s.maxX + 0.8 && z > s.minZ - 0.8 && z < s.maxZ + 0.8); }
+const SETS = {
+  coin: { name: 'מטבעות הענק האדום', icon: '🔴', total: 20, hud: 'coinN', pill: 'pCoin' },
+  balloon: { name: 'בלונים', icon: '🎈', total: 15, hud: 'balN', pill: 'pBal', gold: 'gBalloon', goldAt: [0, 0, 18] },
+  shell: { name: 'צדפים', icon: '🐚', total: 12, hud: 'shellN', pill: 'pShell', gold: 'gShell', goldAt: [-75, 0, 8] },
+};
+const setItems = [];
+const BAL_COLS = ['#ff4d6d', '#ffd43b', '#4dabf7', '#69db7c', '#cc5de8', '#ff922b'];
+function addSetItem(type, id, x, y, z) {
+  if (S.pickups.has(id)) return;
+  const g = new THREE.Group(); g.position.set(x, y, z); world.add(g);
+  if (type === 'coin') {
+    const cm = mat('#ff2d2d', false, { emissive: 0x550000, shininess: 140, specular: 0xffffff });
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.14, 24), cm); c.rotation.x = PI / 2; c.position.y = 1.1; c.castShadow = true; g.add(c);
+    mesh(GEO.stud, mat('#ffd23f', false, { emissive: 0x443300 }), c, 0, 0.08, 0, 0.9, 0.4, 0.9);
+  } else if (type === 'balloon') {
+    const col = BAL_COLS[setItems.length % BAL_COLS.length];
+    mesh(GEO.sph, mat(col, false, { shininess: 150, specular: 0xffffff }), g, 0, 1.2, 0, 1.6, 2.0, 1.6);
+    mesh(GEO.stud, mat(col), g, 0, 2.25, 0, 0.8, 0.8, 0.8);
+    mesh(GEO.cyl, mat('#ffffff'), g, 0, -0.4, 0, 0.03, 1.6, 0.03);
+  } else {
+    const sh = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 8, 0, PI * 2, 0, PI / 2), mat('#ffb3c6', false, { shininess: 120 }));
+    sh.scale.set(1, 0.5, 1); sh.position.y = 0.05; sh.castShadow = true; g.add(sh);
+    for (let k = -2; k <= 2; k++) { const r = mesh(GEO.box, mat('#ff8fab'), g, k * 0.2, 0.2, 0, 0.06, 0.08, 1.0); r.rotation.y = k * 0.3; }
+  }
+  setItems.push({ type, id, g, x, y, z, t: Math.random() * 6 });
+}
+function collectSet(it, byBuddy) {
+  S.pickups.add(it.id); world.remove(it.g); it.dead = true;
+  const st = SETS[it.type]; S.setCount[it.type]++;
+  $(st.hud).textContent = S.setCount[it.type]; bump(st.pill);
+  [988, 1319, 1568].forEach((f, i) => setTimeout(() => sfx(f, 0.12, 'triangle', 0.05), i * 70));
+  burstSparkle(it.g.position.x, it.g.position.y + 1, it.g.position.z, 18);
+  const n = S.setCount[it.type];
+  if (n >= st.total) {
+    if (it.type === 'coin') toast('🔴 כל 20 המטבעות! הביאו אותם לענק האדום', 4);
+    else { toast(`${st.icon} אספת את כל ה${st.name}! לבנת זהב הופיעה ⭐`, 4); const o = addGold(st.gold, ...st.goldAt); if (o) o.popT = 0.8; fanfare(); }
+  } else toast(`${st.icon} ${st.name}: ${n}/${st.total}${byBuddy ? ' — ' + buddyName() + ' מצא!' : ''}`);
+  saveSoon();
+}
+function countSets() {
+  for (const k in S.setCount) S.setCount[k] = 0;
+  for (const id of S.pickups) { if (/^coin\d+$/.test(id)) S.setCount.coin++; else if (/^bal\d+$/.test(id)) S.setCount.balloon++; else if (/^shell\d+$/.test(id)) S.setCount.shell++; }
+  for (const k in SETS) $(SETS[k].hud).textContent = S.setCount[k];
+}
+
+// =====================================================================
+//  BUDDY — SpongeBob follows you and helps collect (Patrick if you are SpongeBob)
+// =====================================================================
+const BUD = { m: null, kind: '', pos: new THREE.Vector3(2.5, 0, 33), yaw: PI, walk: 0, guideT: 0, say: '', sayT: 0, nextChat: 6, told: new Set() };
+const buddyName = () => BUD.kind === 'sponge' ? 'בובספוג' : 'פטריק';
+let budBubble = null; const guides = [];
+const GUIDE_MAT = new THREE.MeshPhongMaterial({ color: 0xcff4ff, transparent: true, opacity: 0.55, shininess: 150, depthWrite: false });
+function setupBuddy() {
+  const kind = P.c.id === 'sponge' ? 'patrick' : 'sponge';
+  if (BUD.kind === kind && BUD.m) return;
+  if (BUD.m) scene.remove(BUD.m.root);
+  BUD.kind = kind; BUD.m = kind === 'sponge' ? buildSponge() : buildPatrick();
+  BUD.m.root.scale.setScalar(0.8); scene.add(BUD.m.root);
+  if (!budBubble) { budBubble = new THREE.Mesh(new THREE.SphereGeometry(1.25, 22, 16), new THREE.MeshPhongMaterial({ color: 0xbfefff, transparent: true, opacity: 0.22, shininess: 160, depthWrite: false })); scene.add(budBubble); }
+  if (started) buddySay(kind === 'sponge' ? 'אני כאן! אני אעזור לך לאסוף! 🧽' : 'פטריק בא לעזור! ⭐');
+}
+function buddySay(t, dur = 2.5) { BUD.say = t; BUD.sayT = dur; }
+function nearestSpecial(from, maxD) {
+  let best = null, bd = maxD;
+  const test = (x, y, z, label, ref) => { const d = Math.hypot(x - from.x, z - from.z); if (d < bd) { bd = d; best = { x, y, z, label, ref, d }; } };
+  for (const it of setItems) if (!it.dead) test(it.x, it.y + 1, it.z, SETS[it.type].icon + ' ' + (it.type === 'coin' ? 'מטבע אדום' : it.type === 'balloon' ? 'בלון' : 'צדף'), it);
+  for (const p of pieces) if (!p.dead) test(p.x, p.y, p.z, p.color === 'red' ? '🟥 חלק אדום' : '🟩 חלק ירוק', p);
+  for (const o of golds) if (!o.dead && !o.hidden) test(o.x, o.y, o.z, '⭐ לבנת זהב', o);
+  return best;
+}
+function updateBuddy(dt) {
+  if (!BUD.m) return;
+  const pp = P.pos;
+  // pick something to grab for the player
+  let tgt = null, bd = 1e9, tgtSet = null;
+  for (const it of setItems) if (!it.dead && it.type !== 'balloon' && Math.hypot(it.x - pp.x, it.z - pp.z) < 14) { const d = BUD.pos.distanceTo(it.g.position); if (d < bd) { bd = d; tgtSet = it; } }
+  if (!tgtSet) for (const s of studs) if (!s.dead && !s.vel && Math.hypot(s.m.position.x - pp.x, s.m.position.z - pp.z) < 12) { const d = BUD.pos.distanceTo(s.m.position); if (d < bd) { bd = d; tgt = s; } }
+  let goal;
+  if (tgtSet) goal = new THREE.Vector3(tgtSet.x, tgtSet.y + 0.3, tgtSet.z);
+  else if (tgt) goal = tgt.m.position.clone().add(new THREE.Vector3(0, -0.6, 0));
+  else goal = new THREE.Vector3(pp.x - Math.sin(P.yaw) * 2.6 + Math.cos(P.yaw) * 1.8, pp.y, pp.z - Math.cos(P.yaw) * 2.6 - Math.sin(P.yaw) * 1.8);
+  const dv = goal.clone().sub(BUD.pos), dist = dv.length();
+  if (BUD.pos.distanceTo(pp) > 45) { BUD.pos.set(pp.x + 2, pp.y, pp.z + 2); buddySay('חכה לי! 🫧'); }
+  const spd = (tgt || tgtSet) ? 15 : dist > 5 ? 13 : dist > 1.2 ? 7 : 0;
+  const moving = spd > 0 && dist > 0.05;
+  if (moving) { BUD.pos.addScaledVector(dv.normalize(), Math.min(dist, spd * dt)); BUD.yaw = lerpAngle(BUD.yaw, Math.atan2(dv.x, dv.z), Math.min(1, dt * 10)); BUD.walk += dt * 12; }
+  else BUD.yaw = lerpAngle(BUD.yaw, Math.atan2(pp.x - BUD.pos.x, pp.z - BUD.pos.z), dt * 4);
+  if (BUD.pos.y < 0) BUD.pos.y = 0;
+  if (tgt && BUD.pos.distanceTo(tgt.m.position) < 1.1) { collectStud(tgt); if (Math.random() < 0.15) buddySay(['מצאתי! 🧽', 'עוד מטבע!', 'יש!', 'אני אוסף בשבילך!'][Math.floor(Math.random() * 4)], 1.5); }
+  if (tgtSet && Math.hypot(BUD.pos.x - tgtSet.x, BUD.pos.z - tgtSet.z) < 1.2 && Math.abs(BUD.pos.y - tgtSet.y) < 1.5) { collectSet(tgtSet, true); buddySay(tgtSet.type === 'coin' ? 'מטבע של הענק האדום! 🔴' : 'צדף יפה! 🐚', 2); }
+  // model
+  const m = BUD.m; m.root.position.copy(BUD.pos); m.root.rotation.y = BUD.yaw;
+  const air = BUD.pos.y > 0.25;
+  const sw = moving && !air ? Math.sin(BUD.walk) * 0.7 : 0;
+  if (m.legs.length) { m.legs[0].rotation.x = sw; m.legs[1].rotation.x = -sw; }
+  if (m.arms.length) { m.arms[0].rotation.x = air ? -2.5 : -sw * 0.8; m.arms[1].rotation.x = air ? -2.5 : sw * 0.8; }
+  if (m.bob) m.body.rotation.z = moving ? Math.sin(BUD.walk) * 0.12 : 0;
+  budBubble.visible = air; budBubble.position.set(BUD.pos.x, BUD.pos.y + 0.95, BUD.pos.z); budBubble.scale.setScalar(1 + Math.sin(time * 4) * 0.04);
+  // bubble trail pointing at the nearest special collectible
+  const ns = nearestSpecial(pp, 80);
+  BUD.guideT -= dt;
+  if (ns && BUD.guideT <= 0) {
+    BUD.guideT = 0.45;
+    const dir = new THREE.Vector3(ns.x - BUD.pos.x, ns.y - BUD.pos.y - 1.5, ns.z - BUD.pos.z).normalize();
+    const b = new THREE.Mesh(GEO.sph, GUIDE_MAT); b.scale.setScalar(0.35); b.position.set(BUD.pos.x, BUD.pos.y + 1.6, BUD.pos.z); world.add(b);
+    guides.push({ m: b, vel: dir.multiplyScalar(7), life: 1.6 });
+  }
+  for (let i = guides.length - 1; i >= 0; i--) { const g = guides[i]; g.life -= dt; g.m.position.addScaledVector(g.vel, dt); g.m.position.y += Math.sin(time * 6 + i) * 0.01; if (g.life <= 0) { world.remove(g.m); guides.splice(i, 1); } }
+  // chatter
+  if (ns && ns.d < 18 && !BUD.told.has(ns.ref)) { BUD.told.add(ns.ref); buddySay(`יש פה ${ns.label}! 👀`, 2.5); }
+  BUD.nextChat -= dt;
+  if (BUD.nextChat <= 0) { BUD.nextChat = rand(14, 22); if (ns) buddySay(`הבועות שלי מראות את הדרך ל${ns.label}! 🫧`, 3); }
+  BUD.sayT -= dt;
 }
 
 // =====================================================================
@@ -707,6 +850,7 @@ function setCharacter(i, keepPos) {
   P.ci = (i + CHARS.length) % CHARS.length; P.c = CHARS[P.ci]; P.suitT = 0;
   P.m = P.c.build(); scene.add(P.m.root);
   P.r = P.m.r; P.h = P.m.h;
+  setupBuddy();
   $('charName').textContent = P.c.name; $('charPow').textContent = P.c.pow;
   if (old) { burstSparkle(P.pos.x, P.pos.y + 1.2, P.pos.z, 30); sfx(660, 0.15, 'triangle', 0.06, 400); }
   updateCamDist();
@@ -882,9 +1026,9 @@ function collectGold(o) {
   S.gold.add(o.id); world.remove(o.m); world.remove(o.beam); o.dead = true;
   fanfare(); burstSparkle(o.x, o.y, o.z, 50, ['#ffd23f', '#fff3bf', '#ffe066']);
   $('goldN').textContent = S.gold.size; bump('pGold');
-  toast(`⭐ מצאת לבנת זהב! ${S.gold.size}/10`);
+  toast(`⭐ מצאת לבנת זהב! ${S.gold.size}/13`);
   saveSoon();
-  if (S.gold.size >= 10) setTimeout(() => showWin(), 1500);
+  if (S.gold.size >= 13) setTimeout(() => showWin(), 1500);
 }
 function collectPiece(p) {
   S.pickups.add(p.id); world.remove(p.m); p.dead = true;
@@ -919,7 +1063,14 @@ function talk(gi, text, dur = 3.5) { gi.speech = text; gi.speechT = dur; }
 function giveToGiant(gi) {
   const key = gi.color === 'red' ? 'red' : 'green';
   const found = key === 'red' ? S.redFound : S.greenFound, given = key === 'red' ? S.redGiven : S.greenGiven;
-  if (gi.done) { if (gi.speechT <= 0) talk(gi, 'תודה! תראו איזה מגדל יפה בנינו! 🌈'); return; }
+  if (key === 'red' && S.setCount.coin >= 20 && !S.coinsGiven) {
+    S.coinsGiven = true; gi.happy = 1; fanfare(); talk(gi, 'המטבעות שלי! תודה לך ולבובספוג! 🧽❤️ הנה לבנת זהב!', 4);
+    const o = addGold('gCoins', gi.x + Math.sin(gi.yaw) * 5 + 3, 0, gi.z + Math.cos(gi.yaw) * 5); if (o) o.popT = 0.8; saveSoon(); return;
+  }
+  if (gi.done) {
+    if (gi.speechT <= 0) talk(gi, key === 'red' && !S.coinsGiven ? `תודה על המגדל! איבדתי גם 20 מטבעות אדומים — יש לך ${S.setCount.coin}. בובספוג יעזור לך! 🔴` : 'תודה! תראו איזה מגדל יפה בנינו! 🌈');
+    return;
+  }
   if (found > given) {
     if (key === 'red') S.redGiven = found; else S.greenGiven = found;
     sfx(600, 0.2, 'triangle', 0.06, 300); gi.happy = 1;
@@ -963,17 +1114,16 @@ function updatePlayer(dt) {
     else if (c.dbl && P.jumps > 0) { P.vel.y = c.jump * 0.92; P.jumps--; burstSparkle(P.pos.x, P.pos.y, P.pos.z, 8, ['#bfefff', '#ffffff']); sfx(640, 0.12, 'sine', 0.05, 400); }
   }
   P.flying = false;
-  if (canFly() && held.jump && !P.onGround && P.fuel > 0 && !pressed('jump')) {
-    P.flying = true; const up = c.flyFast ? 9 : 7;
+  if (canFly() && held.jump && !P.onGround && !pressed('jump')) {
+    P.flying = true; const up = c.flyHigh ? 12 : c.flyFast ? 9 : 7;
     if (P.vel.y < up) P.vel.y = Math.min(up, P.vel.y + 55 * dt);
-    P.fuel = Math.max(0, P.fuel - 11 * dt);
   }
   P.vel.y -= 30 * dt;
   if (c.float && held.jump && P.vel.y < -2.5 && !P.onGround) P.vel.y = -2.5;
   P.prevY = P.pos.y; P.pos.addScaledVector(P.vel, dt);
   collideWorld(P);
   P.pos.x = clamp(P.pos.x, -117, 117); P.pos.z = clamp(P.pos.z, -117, 117);
-  if (P.pos.y > 60) { P.pos.y = 60; P.vel.y = Math.min(0, P.vel.y); }
+  if (P.pos.y > 95) { P.pos.y = 95; P.vel.y = Math.min(0, P.vel.y); }
   if (P.onGround) { P.jumps = 1; P.fuel = Math.min(100, P.fuel + 45 * dt); }
   // trampolines
   for (const t of tramps) {
@@ -1051,6 +1201,15 @@ function updateWorld(dt) {
     p.t += dt; p.m.rotation.y += dt * 2; p.m.position.y = p.y + Math.sin(p.t * 3) * 0.2;
     if (p.m.position.distanceTo(pc) < 1.6) collectPiece(p);
   }
+  for (const it of setItems) {
+    if (it.dead) continue;
+    it.t += dt;
+    if (it.type === 'coin') { it.g.children[0].rotation.z += dt * 3; it.g.position.y = it.y + Math.sin(it.t * 3) * 0.15; }
+    else if (it.type === 'balloon') { it.g.position.y = it.y + Math.sin(it.t * 1.5) * 0.5; it.g.rotation.y += dt * 0.5; }
+    else it.g.rotation.y = Math.sin(it.t) * 0.4;
+    const c = it.g.position, dy = (it.type === 'balloon' ? c.y + 1.2 : c.y + 0.8) - pc.y;
+    if (Math.hypot(c.x - pc.x, c.z - pc.z) < (it.type === 'balloon' ? 2.2 : 1.6) && Math.abs(dy) < 2.2) collectSet(it);
+  }
   for (const g of gifts) {
     if (!g.opened) { g.t += dt; g.lid.position.y = 1.0 + Math.max(0, Math.sin(g.t * 4)) * 0.06; }
     else if (g.lidVel) { g.lidVel.y -= 20 * dt; g.lid.position.addScaledVector(g.lidVel, dt); g.lid.rotation.x += dt * 6; if (g.lid.position.y < -2) { g.lid.visible = false; g.lidVel = null; } }
@@ -1102,6 +1261,15 @@ function updateWorld(dt) {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
 }
 
+function updateBuddyBubble() {
+  const b = $('bubble2');
+  if (state !== 'play' || BUD.sayT <= 0 || !BUD.m) { b.style.display = 'none'; return; }
+  const v = new THREE.Vector3(BUD.pos.x, BUD.pos.y + 2.4, BUD.pos.z).project(camera);
+  if (v.z > 1) { b.style.display = 'none'; return; }
+  b.style.display = 'block'; b.textContent = BUD.say;
+  b.style.left = clamp((v.x + 1) / 2 * innerWidth, 110, innerWidth - 110) + 'px';
+  b.style.top = clamp((1 - v.y) / 2 * innerHeight, 60, innerHeight - 20) + 'px';
+}
 function updateBubble() {
   const b = $('bubble');
   const gi = giants.filter(g => g.speechT > 0).sort((a, c) => Math.hypot(P.pos.x - a.x, P.pos.z - a.z) - Math.hypot(P.pos.x - c.x, P.pos.z - c.z))[0];
@@ -1110,7 +1278,7 @@ function updateBubble() {
   if (v.z > 1) { b.style.display = 'none'; return; }
   b.style.display = 'block'; b.textContent = gi.speech;
   b.style.left = clamp((v.x + 1) / 2 * innerWidth, 160, innerWidth - 160) + 'px';
-  b.style.top = clamp((1 - v.y) / 2 * innerHeight, 90, innerHeight - 40) + 'px';
+  b.style.top = clamp((1 - v.y) / 2 * innerHeight, 170, innerHeight - 40) + 'px';
 }
 
 function updateCamera(dt) {
@@ -1140,6 +1308,8 @@ function drawMini() {
   const dot = (x, z, c, r) => { mctx.fillStyle = c; mctx.beginPath(); mctx.arc(X(x), Z(z), r, 0, 7); mctx.fill(); };
   for (const p of pieces) if (!p.dead) dot(p.x, p.z, p.color === 'red' ? '#ff3b30' : '#2ecc40', 2.6);
   for (const o of golds) if (!o.dead && !o.hidden) { mctx.fillStyle = Math.floor(time * 3) % 2 ? '#ffd23f' : '#fff3bf'; mctx.fillRect(X(o.x) - 3, Z(o.z) - 3, 6, 6); }
+  for (const it of setItems) if (!it.dead) dot(it.x, it.z, it.type === 'coin' ? '#ff2d2d' : it.type === 'balloon' ? '#ff9ff3' : '#ffb3c6', 1.6);
+  if (BUD.m) dot(BUD.pos.x, BUD.pos.z, '#f7e64a', 3);
   for (const gi of giants) { dot(gi.x, gi.z, '#fff', 5); dot(gi.x, gi.z, gi.color === 'red' ? '#e53935' : '#43a047', 4); }
   mctx.save(); mctx.translate(X(P.pos.x), Z(P.pos.z)); mctx.rotate(-P.yaw + PI);
   mctx.fillStyle = '#fff'; mctx.strokeStyle = '#000'; mctx.lineWidth = 1.5;
@@ -1153,7 +1323,7 @@ function load() {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!d) return;
     S.studs = d.studs || 0; S.gold = new Set(d.gold || []); S.redFound = d.redFound || 0; S.greenFound = d.greenFound || 0;
     S.redGiven = d.redGiven || 0; S.greenGiven = d.greenGiven || 0;
-    S.opened = new Set(d.opened || []); S.built = new Set(d.built || []); S.pushed = new Set(d.pushed || []); S.pickups = new Set(d.pickups || []);
+    S.opened = new Set(d.opened || []); S.built = new Set(d.built || []); S.pushed = new Set(d.pushed || []); S.pickups = new Set(d.pickups || []); S.coinsGiven = !!d.coinsGiven;
     if (typeof d.ci === 'number') P.ci = d.ci;
   } catch (e) { }
 }
@@ -1163,7 +1333,7 @@ function saveSoon() {
   saveTimer = setTimeout(() => {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({ studs: S.studs, gold: [...S.gold], redFound: S.redFound, greenFound: S.greenFound, redGiven: S.redGiven, greenGiven: S.greenGiven,
-        opened: [...S.opened], built: [...S.built], pushed: [...S.pushed], pickups: [...S.pickups], ci: P.ci }));
+        opened: [...S.opened], built: [...S.built], pushed: [...S.pushed], pickups: [...S.pickups], ci: P.ci, coinsGiven: S.coinsGiven }));
     } catch (e) { }
   }, 400);
 }
@@ -1196,7 +1366,8 @@ function openPick() { pickSel = P.ci; show('pick'); setFocus(pickSel); }
 function startPlay() {
   if (!started || pickSel !== P.ci || !P.m) setCharacter(pickSel, started);
   if (!started) {
-    started = true; toast('מצאו את חלקי הענקים ו־10 לבני זהב! ⭐', 4);
+    started = true; toast('מצאו את חלקי הענקים ו־13 לבני זהב! ⭐', 4);
+    setTimeout(() => buddySay(BUD.kind === 'sponge' ? 'היי! אני בובספוג! אני אעזור לך לאסוף הכל! 🧽' : 'היי! אני פטריק ואני עוזר! ⭐', 4), 800);
     setTimeout(() => talk(giants[0], 'היי! אני הענק האדום. איבדתי 5 חלקים אדומים — תעזרו לי? 🙏', 5), 1500);
   }
   show('play'); saveSoon();
@@ -1206,7 +1377,7 @@ function onKey(code) {
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'Tab'].includes(code)) keyUsed = true;
   if (code === 'KeyM') { muted = !muted; $('bMute').textContent = muted ? 'צליל: כבוי' : 'צליל: פועל'; }
   if (state === 'play') {
-    if (code === 'Escape' || code === 'KeyP') { $('pauseStats').innerHTML = `⭐ לבני זהב: ${S.gold.size}/10<br>מטבעות: ${S.studs.toLocaleString('he-IL')}<br>חלקים אדומים: ${S.redGiven}/5 • ירוקים: ${S.greenGiven}/5`; show('pause'); }
+    if (code === 'Escape' || code === 'KeyP') { $('pauseStats').innerHTML = `⭐ לבני זהב: ${S.gold.size}/13<br>🔴 ${S.setCount.coin}/20 • 🎈 ${S.setCount.balloon}/15 • 🐚 ${S.setCount.shell}/12<br>מטבעות: ${S.studs.toLocaleString('he-IL')}<br>חלקים אדומים: ${S.redGiven}/5 • ירוקים: ${S.greenGiven}/5`; show('pause'); }
     if (code === 'KeyC') openPick();
     return;
   }
@@ -1255,6 +1426,9 @@ buildWorld();
 for (const gi of giants) { const done = gi.color === 'red' ? S.redGiven >= 5 : S.greenGiven >= 5; if (done) { gi.done = true; giantBuild(gi, true); giantGold(gi); } }
 // gift contents already collected: re-hide gold inside unopened gifts properly
 for (const g of gifts) if (g.opened && typeof g.contents === 'string') { const o = golds.find(x => x.id === g.contents); if (o) { o.hidden = false; o.m.visible = o.beam.visible = true; o.y = g.y + 2.2; o.m.position.y = o.y; } if (/^r\d+$|^g\dp$/.test(g.contents)) addPiece(g.contents, g.contents[0] === 'r' ? 'red' : 'green', g.x, g.y + 1, g.z + 1.8); }
+countSets();
+for (const k in SETS) if (SETS[k].gold && S.setCount[k] >= SETS[k].total) addGold(SETS[k].gold, ...SETS[k].goldAt);
+if (S.coinsGiven) addGold('gCoins', giants[0].x + 3, 0, giants[0].z + 5);
 $('studN').textContent = S.studs.toLocaleString('he-IL'); $('goldN').textContent = S.gold.size; updatePieceHud();
 pickSel = P.ci;
 try { makePortraits(); } catch (e) { console.warn(e); }
@@ -1264,7 +1438,7 @@ function frame(now) {
   const dt = Math.min(1 / 30, (now - last) / 1000); last = now; time += dt;
   readInput();
   if (state === 'play') {
-    updatePlayer(dt); updateWorld(dt); updateCamera(dt);
+    updatePlayer(dt); updateWorld(dt); updateBuddy(dt); updateCamera(dt);
     miniT -= dt; if (miniT <= 0) { drawMini(); miniT = 0.1; }
   } else {
     // menu: slow orbit around the island
@@ -1274,7 +1448,7 @@ function frame(now) {
     }
     for (const gi of giants) { gi.t += dt; gi.m.arms[1].rotation.x = -2.6 + Math.sin(gi.t * 5) * 0.4; }
   }
-  updateBubble();
+  updateBubble(); updateBuddyBubble();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
