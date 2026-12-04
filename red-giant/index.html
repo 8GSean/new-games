@@ -244,6 +244,7 @@ function mat(color, unique, extra) {
 const GEO = {
   box: new THREE.BoxGeometry(1, 1, 1),
   cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 20),
+  tri: new THREE.CylinderGeometry(0.5, 0.5, 1, 3),
   stud: new THREE.CylinderGeometry(0.3, 0.3, 0.2, 12),
   sph: new THREE.SphereGeometry(0.5, 18, 14),
   cone: new THREE.ConeGeometry(0.5, 1, 18),
@@ -309,16 +310,12 @@ const FACES = {
     g.shadowBlur = 0; g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 4; g.beginPath(); g.moveTo(-26, 64); g.lineTo(26, 64); g.stroke();
   }),
   sponge: () => canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#f7e64a'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#c2b136'; [[30, 30, 12], [220, 40, 9], [40, 200, 10], [215, 190, 14], [190, 120, 7], [60, 120, 6]].forEach(a => { g.beginPath(); g.arc(a[0], a[1], a[2], 0, 7); g.fill(); });
-    for (const x of [92, 164]) {
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(x, 92, 34, 0, 7); g.fill(); g.strokeStyle = '#333'; g.lineWidth = 3; g.stroke();
-      g.fillStyle = '#2e9be6'; g.beginPath(); g.arc(x, 96, 16, 0, 7); g.fill(); g.fillStyle = '#000'; g.beginPath(); g.arc(x, 96, 8, 0, 7); g.fill();
-      g.strokeStyle = '#222'; g.lineWidth = 4; for (let k = -1; k <= 1; k++) { g.beginPath(); g.moveTo(x + k * 15, 60); g.lineTo(x + k * 17, 46); g.stroke(); }
-    }
-    g.fillStyle = '#efd93c'; g.beginPath(); g.ellipse(128, 132, 12, 18, 0, 0, 7); g.fill();
-    g.strokeStyle = '#222'; g.lineWidth = 5; g.beginPath(); g.arc(128, 140, 52, 0.12 * PI, 0.88 * PI); g.stroke();
-    g.fillStyle = '#fff'; g.fillRect(110, 190, 14, 18); g.fillRect(132, 190, 14, 18);
+    g.fillStyle = '#d5a83b'; [[30, 30, 12], [220, 40, 9], [40, 200, 10], [215, 190, 14], [190, 120, 7], [60, 120, 6]].forEach(a => { g.beginPath(); g.arc(a[0], a[1], a[2], 0, 7); g.fill(); });
+    g.fillStyle = '#632f35'; g.beginPath(); g.moveTo(77, 151);
+    g.quadraticCurveTo(128, 178, 179, 151); g.quadraticCurveTo(158, 207, 128, 207);
+    g.quadraticCurveTo(98, 207, 77, 151); g.fill();
+    g.fillStyle = '#f7848c'; g.beginPath(); g.ellipse(128, 197, 22, 9, 0, 0, 7); g.fill();
+    g.fillStyle = '#fffaf2'; g.fillRect(108, 167, 17, 17); g.fillRect(131, 167, 17, 17);
     g.fillStyle = 'rgba(242,140,80,0.6)'; g.beginPath(); g.arc(62, 160, 12, 0, 7); g.fill(); g.beginPath(); g.arc(194, 160, 12, 0, 7); g.fill();
   }),
   shorts: () => canvasTex(256, 96, g => {
@@ -340,12 +337,100 @@ const FACES = {
 // =====================================================================
 //  CHARACTER MODELS (LEGO style)
 // =====================================================================
-function addFlames(model, pts) {
+function addFlames(model, pts, size = 1) {
   model.flames = pts.map(([parent, x, y, z]) => {
-    const f = mesh(GEO.cone, mat('#ffb347', false, { emissive: 0xff7a00 }), parent, x, y, z, 0.18, 0.55, 0.18);
-    f.rotation.x = PI; f.castShadow = false; f.visible = false; return f;
+    const flame = new THREE.Group(); flame.position.set(x, y, z); parent.add(flame);
+    mesh(GEO.cone, mat('#59dafe', false, { emissive: 0x358cde }), flame, 0, -0.37 * size, 0,
+      0.26 * size, 0.74 * size, 0.26 * size).rotation.x = PI;
+    mesh(GEO.cone, mat('#f1ffff', false, { emissive: 0x7cdff5 }), flame, 0, -0.22 * size, 0,
+      0.15 * size, 0.49 * size, 0.15 * size).rotation.x = PI;
+    flame.traverse(part => { part.castShadow = false; part.receiveShadow = false; });
+    flame.visible = false;
+    return flame;
   });
 }
+// Chamfered, reusable toy panels keep the large armor readable from every angle.
+const armorPlate = (() => {
+  const shape = new THREE.Shape();
+  const corners = [[-0.4,-0.5],[0.4,-0.5],[0.5,-0.4],[0.5,0.4],[0.4,0.5],[-0.4,0.5],[-0.5,0.4],[-0.5,-0.4]];
+  shape.moveTo(...corners[0]);
+  corners.slice(1).forEach(point => shape.lineTo(...point));
+  shape.closePath();
+  const plate = new THREE.ExtrudeGeometry(shape, { depth: 0.9, steps: 1, bevelEnabled: true,
+    bevelSize: 0.045, bevelThickness: 0.05, bevelSegments: 1, curveSegments: 1 });
+  plate.translate(0, 0, -0.45);
+  return plate;
+})();
+
+function buildHulkbuster() {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const arms = [], legs = [], elbows = [];
+  const red = mat('#a8182e', false, { shininess: 95, specular: 0x642e3d });
+  const bright = mat('#da3c47', false, { shininess: 88, specular: 0x713a42 });
+  const gold = mat('#f0b94f', false, { shininess: 125, specular: 0x786047 });
+  const deep = mat('#4c2035'), graphite = mat('#3b3444'), steel = mat('#8d8292');
+  const light = mat('#b9fcff', false, { emissive: 0x3ca6c3, shininess: 130 });
+  const rim = mat('#67d6ef', false, { emissive: 0x2488ad });
+  const plate = (m, p, x, y, z, w, h, d) => mesh(armorPlate, m, p, x,y,z,w,h,d);
+
+  plate(graphite, body, 0, 1.48, 0, 1.3, 0.62, 0.8);
+  plate(deep, body, 0, 2.34, 0, 1.72, 1.28, 1.17);
+  plate(red, body, 0, 2.48, 0.21, 1.8, 1.11, 1.04);
+  plate(bright, body, 0, 2.91, 0.10, 1.48, 0.31, 1.05);
+  plate(graphite, body, 0, 2.56, 0.75, 0.60, 0.60, 0.13);
+  mesh(GEO.cyl, gold, body, 0, 2.56, 0.827, 0.53, 0.12, 0.53).rotation.x = PI / 2;
+  mesh(GEO.cyl, rim, body, 0, 2.56, 0.895, 0.39, 0.09, 0.39).rotation.x = PI / 2;
+  mesh(GEO.cyl, light, body, 0, 2.56, 0.951, 0.25, 0.05, 0.25).rotation.x = PI / 2;
+  for (const side of [-1, 1]) {
+    plate(gold, body, side * 0.61, 2.59, 0.714, 0.42, 0.38, 0.09).rotation.z = side * 0.22;
+    plate(bright, body, side * 0.43, 1.92, 0.43, 0.47, 0.35, 0.36).rotation.z = side * -0.16;
+    plate(red, body, side * 0.49, 2.42, -0.61, 0.56, 0.91, 0.41);
+    for (let i = 0; i < 3; i++) {
+      plate(i === 1 ? light : graphite, body, side * 0.49, 2.23 + i * 0.18, -0.829, 0.35, 0.074, 0.04);
+    }
+  }
+
+  const head = new THREE.Group(); head.position.set(0, 3.14, 0.22); body.add(head);
+  plate(deep, head, 0, 0, 0, 0.90, 0.72, 0.79);
+  plate(red, head, 0, 0.10, 0.01, 0.86, 0.63, 0.73);
+  plate(gold, head, 0, -0.043, 0.423, 0.66, 0.52, 0.15);
+  plate(graphite, head, 0, 0.032, 0.511, 0.57, 0.12, 0.04);
+  for (const side of [-1, 1]) {
+    plate(light, head, side * 0.126, 0.036, 0.54, 0.178, 0.057, 0.038).rotation.z = side * 0.07;
+    plate(bright, head, side * 0.39, 0.06, 0.06, 0.14, 0.36, 0.40);
+  }
+  plate(deep, head, 0, -0.222, 0.497, 0.36, 0.046, 0.05);
+  for (const x of [-0.21, 0.21]) mesh(GEO.stud, bright, head, x, 0.439, -0.015, 0.74, 0.56, 0.74);
+
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Group(); arm.position.set(side * 1.01, 2.64, 0); body.add(arm);
+    plate(deep, arm, side * 0.10, -0.23, 0, 0.57, 0.78, 0.55);
+    plate(bright, arm, side * 0.22, 0.085, -0.015, 0.78, 0.62, 0.94);
+    plate(gold, arm, side * 0.34, 0.066, 0.472, 0.49, 0.30, 0.10);
+    plate(steel, arm, side * 0.12, -0.54, 0, 0.47, 0.30, 0.48);
+    const elbow = new THREE.Group(); elbow.position.set(side * 0.13, -0.61, 0); arm.add(elbow);
+    plate(red, elbow, side * 0.04, -0.29, 0.006, 0.68, 0.69, 0.72);
+    plate(gold, elbow, side * 0.13, -0.27, 0.375, 0.36, 0.47, 0.11);
+    plate(graphite, elbow, 0, -0.665, 0.045, 0.60, 0.33, 0.61);
+    plate(bright, elbow, 0, -0.683, 0.25, 0.56, 0.29, 0.27);
+    for (let i = -1; i <= 1; i++) plate(gold, elbow, 0.15 * i, -0.689, 0.405, 0.092, 0.15, 0.053);
+    arms.push(arm); elbows.push(elbow);
+
+    const leg = new THREE.Group(); leg.position.set(side * 0.47, 1.51, 0); body.add(leg);
+    plate(red, leg, side * 0.018, -0.4, -0.02, 0.66, 0.86, 0.73);
+    plate(gold, leg, 0, -0.643, 0.384, 0.49, 0.27, 0.14);
+    plate(bright, leg, side * 0.018, -1.04, -0.01, 0.73, 0.59, 0.8);
+    plate(deep, leg, 0, -1.385, 0.12, 0.81, 0.24, 1.04);
+    plate(gold, leg, 0, -1.30, 0.496, 0.66, 0.26, 0.29);
+    plate(light, leg, 0, -1.14, -0.431, 0.38, 0.077, 0.053);
+    legs.push(leg);
+  }
+
+  const model = { root, body, legs, arms, elbows, head, motion: 'heavy', h: 3.675, r: 0.7875 };
+  addFlames(model, [[legs[0], 0, -1.49, 0.13], [legs[1], 0, -1.49, 0.13]], 1.72);
+  return model;
+}
+
 function minifig(o) {
   const M = c => mat(c, o.unique);
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
@@ -363,7 +448,14 @@ function minifig(o) {
     const d = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), new THREE.MeshPhongMaterial({ map: o.decal, transparent: true, shininess: 50 }));
     d.position.set(0, 1.36, 0.186); d.rotation.x = -0.065; body.add(d);
   }
-  if (o.reactor) { const r = mesh(GEO.cyl, mat('#d8ffff', false, { emissive: 0x55ffff }), body, 0, 1.58, 0.17, 0.13, 0.03, 0.13); r.rotation.x = PI / 2; }
+  if (o.reactor) {
+    const reactorShape = o.motion === 'agile' ? GEO.tri : GEO.cyl;
+    const ring = mesh(reactorShape, M(o.gold || '#779baa'), body, 0, 1.55, 0.19, 0.21, 0.06, 0.21);
+    ring.rotation.x = PI / 2;
+    const core = mesh(reactorShape, mat('#d8ffff', false, { emissive: 0x41bacf }), body,
+      0, 1.55, 0.228, 0.12, 0.035, 0.12);
+    core.rotation.x = PI / 2;
+  }
   for (const side of [-1, 1]) {
     const p = new THREE.Group(); p.position.set(side * 0.33, 1.72, 0); body.add(p);
     const g = new THREE.Group(); const as = (o.armScale && o.armScale[side < 0 ? 0 : 1]) || 1; g.scale.setScalar(as); g.rotation.z = side * 0.12; p.add(g);
@@ -389,49 +481,87 @@ function minifig(o) {
       mesh(GEO.box, trim, arm, side * 0.105, -0.18, 0.13, 0.16, 0.24, 0.12);
       mesh(GEO.box, M(o.arms), body, side * 0.18, 1.28, -0.22, 0.25, 0.55, 0.19);
       mesh(GEO.box, core, body, side * 0.18, 1.17, -0.326, 0.065, 0.23, 0.035);
+      const chest = mesh(armorPlate, trim, body, side * 0.15, 1.45, 0.173, 0.14, 0.27, 0.07);
+      chest.rotation.z = side * (o.motion === 'agile' ? -0.37 : -0.19);
+      mesh(armorPlate, M(o.legs), arm, side * 0.11, 0.017, 0.024,
+        o.motion === 'agile' ? 0.20 : 0.28, 0.21, 0.33);
+      mesh(GEO.box, core, leg, 0, -0.62, -0.25, 0.11, 0.068, 0.05);
+      if (o.motion === 'agile') {
+        const fin = mesh(armorPlate, trim, body, side * 0.23, 1.51, -0.25, 0.16, 0.32, 0.105);
+        fin.rotation.z = side * -0.37;
+      }
     }
   } else if (o.hair) {
     mesh(GEO.box, M(o.hair), body, 0, 2.29, -0.15, 0.49, 0.19, 0.25);
     const fringe = mesh(GEO.box, M(o.hair), body, -0.13, 2.37, 0.15, 0.27, 0.13, 0.21);
     fringe.rotation.z = 0.15;
     mesh(GEO.box, M('#526277'), body, 0, 1.27, -0.18, 0.4, 0.36, 0.06);
+    for (const side of [-1, 1]) {
+      const lapel = mesh(GEO.box, M('#43495d'), body, side * 0.11, 1.55, 0.175, 0.079, 0.25, 0.042);
+      lapel.rotation.z = side * -0.27;
+      mesh(GEO.box, M('#8fadc9'), legs[side < 0 ? 0 : 1], 0, -0.62, 0.19, 0.29, 0.05, 0.052);
+    }
   }
-  const model = { root, body, legs, arms, head, h: 2.45 * s, r: 0.42 * s * (o.wide || 1) };
-  if (o.flames) addFlames(model, [[legs[0], 0, -0.98, 0.04], [legs[1], 0, -0.98, 0.04]]);
+  const model = { root, body, legs, arms, head, motion: o.motion || 'armor', h: 2.45 * s, r: 0.42 * s * (o.wide || 1) };
+  if (o.flames) addFlames(model, [[legs[0], 0, -0.77, 0.04], [legs[1], 0, -0.77, 0.04]]);
   return model;
 }
 function buildSponge() {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const legs = [], arms = [];
+  const legs = [], arms = [], eyePivots = [];
+  const yellow = mat('#f7d945', false, { shininess: 65, specular: 0x55452a });
+  const brown = mat('#8b512f'), white = mat('#fff6db'), shoe = mat('#30303c');
   for (const side of [-1, 1]) {
-    const p = new THREE.Group(); p.position.set(side * 0.2, 0.58, 0); body.add(p);
-    mesh(GEO.box, mat('#f5e663'), p, 0, -0.18, 0, 0.09, 0.36, 0.09);
-    mesh(GEO.box, mat('#ffffff'), p, 0, -0.38, 0, 0.12, 0.14, 0.12);
-    mesh(GEO.box, mat('#1b1b1b'), p, 0, -0.52, 0.06, 0.22, 0.12, 0.34);
-    legs.push(p);
+    const foot = new THREE.Group(); foot.position.set(side * 0.23, 0.58, 0); body.add(foot);
+    mesh(GEO.cyl, yellow, foot, 0, -0.18, 0, 0.13, 0.36, 0.13);
+    mesh(GEO.cyl, white, foot, 0, -0.37, 0, 0.17, 0.16, 0.17);
+    mesh(GEO.cyl, mat('#ca574f'), foot, 0, -0.351, 0, 0.174, 0.021, 0.174);
+    mesh(GEO.cyl, mat('#5b95d4'), foot, 0, -0.388, 0, 0.174, 0.021, 0.174);
+    mesh(armorPlate, shoe, foot, 0, -0.51, 0.087, 0.31, 0.15, 0.43);
+    mesh(GEO.box, mat('#4b4b62'), foot, 0, -0.56, 0.096, 0.29, 0.04, 0.41);
+    legs.push(foot);
   }
-  mesh(GEO.box, mat('#8b5a2b'), body, 0, 0.66, 0, 1.0, 0.22, 0.42);
-  mesh(GEO.box, mat('#ffffff'), body, 0, 0.83, 0, 1.0, 0.12, 0.42);
-  mesh(GEO.box, mat('#d62828'), body, 0, 0.74, 0.22, 0.08, 0.2, 0.02);
-  const y = mat('#f7e64a');
-  spongeFace ||= new THREE.MeshPhongMaterial({ map: FACES.sponge(), shininess: 58 });
-  const b = new THREE.Mesh(GEO.box, [y, y, y, y, spongeFace, y]); b.scale.set(1.0, 1.0, 0.4); b.position.y = 1.39; b.castShadow = true; body.add(b);
-  for (const x of [-0.24, 0.24]) mesh(GEO.stud, y, body, x, 1.92, 0, 0.85, 0.67, 0.85);
+  mesh(armorPlate, brown, body, 0, 0.65, 0, 1.01, 0.24, 0.49);
+  mesh(armorPlate, white, body, 0, 0.826, 0, 1.005, 0.14, 0.49);
   for (const side of [-1, 1]) {
-    mesh(GEO.sph, mat('#d1ad28'), body, side * 0.47, 1.68, -0.13, 0.12, 0.14, 0.19);
-    mesh(GEO.sph, mat('#d1ad28'), body, side * 0.30, 1.25, -0.199, 0.14, 0.13, 0.07);
-    const collar = mesh(GEO.box, mat('#fff6db'), body, side * 0.11, 0.84, 0.218, 0.16, 0.056, 0.04);
+    const belt = mesh(GEO.box, mat('#512b2c'), body, side * 0.29, 0.72, 0.25, 0.19, 0.049, 0.021);
+    belt.rotation.z = side * 0.035;
+    const collar = mesh(GEO.box, white, body, side * 0.11, 0.86, 0.257, 0.15, 0.056, 0.04);
     collar.rotation.z = side * 0.34;
+    const arm = new THREE.Group(); arm.position.set(side * 0.54, 1.12, 0); body.add(arm);
+    mesh(armorPlate, white, arm, side * 0.05, 0, 0, 0.18, 0.15, 0.19);
+    mesh(GEO.cyl, yellow, arm, side * 0.105, -0.235, 0, 0.105, 0.42, 0.108).rotation.z = side * 0.17;
+    mesh(GEO.sph, yellow, arm, side * 0.14, -0.45, 0.024, 0.23, 0.2, 0.18);
+    arms.push(arm);
   }
+  const tie = new THREE.Group(); tie.position.set(0, 0.826, 0.277); body.add(tie);
+  mesh(GEO.sph, mat('#db3b4b'), tie, 0, -0.018, 0, 0.104, 0.086, 0.067);
+  mesh(armorPlate, mat('#c92e43'), tie, 0, -0.131, -0.01, 0.095, 0.179, 0.046);
+  const spongeShell = new THREE.Group(); spongeShell.position.y = 1.40; body.add(spongeShell);
+  mesh(armorPlate, yellow, spongeShell, 0, 0, 0, 0.98, 0.98, 0.45);
+  spongeFace ||= new THREE.MeshPhongMaterial({ map: FACES.sponge(), transparent: true, alphaTest: 0.04, shininess: 40 });
+  const face = new THREE.Mesh(spongeFacePlane, spongeFace); face.position.z = 0.232;
+  spongeShell.add(face);
   for (const side of [-1, 1]) {
-    const p = new THREE.Group(); p.position.set(side * 0.55, 1.12, 0); body.add(p);
-    mesh(GEO.box, mat('#ffffff'), p, side * 0.04, -0.02, 0, 0.16, 0.12, 0.16);
-    mesh(GEO.box, mat('#f5e663'), p, side * 0.05, -0.24, 0, 0.08, 0.42, 0.08);
-    mesh(GEO.sph, mat('#f5e663'), p, side * 0.05, -0.48, 0, 0.16, 0.16, 0.16);
-    arms.push(p);
+    mesh(GEO.stud, yellow, spongeShell, side * 0.24, 0.54, 0, 0.88, 0.68, 0.88);
+    for (const [y,z,size] of [[0.27,-0.145,0.14],[-0.11,-0.05,0.20],[-0.31,0.13,0.12]]) {
+      mesh(GEO.sph, mat('#caa83a'), spongeShell, side * 0.505, y, z, 0.052, size, size);
+    }
+    const eye = new THREE.Group(); eye.position.set(side * 0.172, 0.159, 0.235); spongeShell.add(eye);
+    mesh(GEO.sph, white, eye, 0, 0, 0, 0.327, 0.341, 0.12);
+    mesh(GEO.sph, mat('#35a4d6'), eye, -side * 0.021, -0.016, 0.061, 0.161, 0.178, 0.072);
+    mesh(GEO.sph, mat('#232638'), eye, -side * 0.021, -0.019, 0.098, 0.084, 0.112, 0.037);
+    mesh(GEO.sph, white, eye, -side * 0.021 - 0.026, 0.024, 0.12, 0.047, 0.049, 0.024);
+    for (let i = -1; i <= 1; i++) {
+      const lash = mesh(GEO.box, mat('#412f39'), eye, i * 0.069, 0.164, 0.002, 0.022, 0.075, 0.037);
+      lash.rotation.z = -i * 0.2;
+    }
+    eyePivots.push(eye);
   }
-  return { root, body, legs, arms, h: 2.0, r: 0.5 };
+  mesh(GEO.sph, yellow, spongeShell, 0, -0.031, 0.277, 0.115, 0.135, 0.18);
+  return { root, body, legs, arms, eyePivots, spongeShell, tie, motion: 'sponge', h: 2.0, r: 0.5 };
 }
+const spongeFacePlane = new THREE.PlaneGeometry(1, 1);
 // Shared toy parts are reused when a character is selected or becomes the guide.
 const patrickBody = new THREE.LatheGeometry([
   [0, 0.66], [0.36, 0.66], [0.53, 0.91], [0.58, 1.19], [0.53, 1.43],
@@ -478,7 +608,7 @@ function buildPatrick() {
     for (let i = 0; i < 3; i++) mesh(GEO.sph, cheek, body, side * (0.28 + i * 0.048),
       1.415 + (i % 2) * 0.045, 0.386 - i * 0.023, 0.058, 0.054, 0.028);
   }
-  return { root, body, legs, arms, eyePivots, h: 2.3, r: 0.55, bob: true };
+  return { root, body, legs, arms, eyePivots, motion: 'patrick', h: 2.3, r: 0.55 };
 }
 function blinkModel(model, offset = 0) {
   if (!model.eyePivots) return;
@@ -488,7 +618,7 @@ function blinkModel(model, offset = 0) {
 }
 function buildKrabs() {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const legs = [], arms = [];
+  const legs = [], arms = [], claws = [], eyePivots = [];
   for (const side of [-1, 1]) {
     const p = new THREE.Group(); p.position.set(side * 0.22, 0.6, 0); body.add(p);
     mesh(GEO.cyl, mat('#d8302a'), p, 0, -0.28, 0, 0.1, 0.56, 0.1);
@@ -500,8 +630,11 @@ function buildKrabs() {
   mesh(GEO.cyl, mat('#2d2d2d'), body, 0, 0.72, 0, 1.12, 0.06, 0.76);
   for (const side of [-1, 1]) {
     mesh(GEO.cyl, mat('#e0352b'), body, side * 0.16, 1.82, 0.12, 0.09, 0.6, 0.09);
-    mesh(GEO.sph, mat('#ffffff'), body, side * 0.18, 2.16, 0.14, 0.28, 0.28, 0.28);
-    mesh(GEO.sph, mat('#111111'), body, side * 0.18, 2.16, 0.27, 0.11, 0.11, 0.06);
+    const eye = new THREE.Group(); eye.position.set(side * 0.18, 2.16, 0.14); body.add(eye);
+    mesh(GEO.sph, mat('#fff6db'), eye, 0, 0, 0, 0.30, 0.32, 0.29);
+    mesh(GEO.sph, mat('#31384a'), eye, 0, 0, 0.128, 0.11, 0.14, 0.064);
+    mesh(GEO.sph, mat('#fff6db'), eye, -0.023, 0.03, 0.16, 0.036, 0.041, 0.024);
+    eyePivots.push(eye);
   }
   mesh(GEO.sph, mat('#7a1510'), body, 0, 1.29, 0.403, 0.39, 0.19, 0.12);
   mesh(GEO.box, mat('#fff3d1'), body, 0, 1.335, 0.462, 0.21, 0.057, 0.026);
@@ -512,27 +645,112 @@ function buildKrabs() {
     const p = new THREE.Group(); p.position.set(side * 0.66, 1.18, 0); body.add(p);
     mesh(GEO.cyl, mat('#e0352b'), p, side * 0.06, -0.18, 0, 0.12, 0.36, 0.12);
     const c1 = mesh(GEO.sph, mat('#e0352b'), p, side * 0.02, -0.5, 0.06, 0.26, 0.42, 0.18); c1.rotation.z = side * 0.3;
-    const c2 = mesh(GEO.sph, mat('#c42a22'), p, side * 0.16, -0.5, 0.06, 0.2, 0.36, 0.16); c2.rotation.z = -side * 0.3;
+    const claw = new THREE.Group(); claw.position.set(side * 0.13, -0.38, 0.06); p.add(claw);
+    mesh(GEO.sph, mat('#b12940'), claw, side * 0.06, -0.14, 0.055, 0.19, 0.35, 0.20);
+    claws.push(claw);
+    mesh(GEO.cyl, mat('#f48f58'), p, side * 0.062, -0.32, 0.026, 0.16, 0.072, 0.16);
     mesh(GEO.stud, mat('#f25e44'), p, side * 0.055, -0.43, 0.155, 0.25, 0.45, 0.25).rotation.x = PI / 2;
     arms.push(p);
   }
-  return { root, body, legs, arms, h: 2.3, r: 0.6 };
+  return { root, body, legs, arms, claws, eyePivots, motion: 'krabs', h: 2.3, r: 0.6 };
 }
 const iron = o => {
   let face;
   return () => minifig({ ...o, face: face ||= FACES.helmet(o.headColor, o.gold), reactor: true, flames: true });
 };
+let tonyFace;
 const CHARS = [
   { id: 'sponge', name: 'בובספוג', speed: 9, jump: 13, dbl: true, float: true, pow: '⏫ קפיצה כפולה • 🫧 ריחוף', build: buildSponge },
   { id: 'krabs', name: 'מר קראב', speed: 8.5, jump: 12.5, magnet: 3.2, pow: '🧲 מושך מטבעות מרחוק', build: buildKrabs },
-  { id: 'tony', name: 'טוני סטארק', speed: 10.5, jump: 13, suit: true, pow: '⚡ הכי מהיר • פעולה = חליפה וטיסה', build: () => minifig({ legs: '#34507f', feet: '#222', hips: '#2b2b2b', torso: '#1c1c1c', arms: '#1c1c1c', hands: '#f0c08a', headColor: '#f0c08a', face: FACES.tony(), hair: '#3b2412', reactor: true }) },
+  { id: 'tony', name: 'טוני סטארק', speed: 10.5, jump: 13, suit: true, pow: '⚡ הכי מהיר • פעולה = חליפה וטיסה', build: () => minifig({ legs: '#34507f', feet: '#222', hips: '#2b2b2b', torso: '#1c1c1c', arms: '#1c1c1c', hands: '#f0c08a', headColor: '#f0c08a', face: tonyFace ||= FACES.tony(), motion: 'runner', hair: '#3b2412', reactor: true }) },
   { id: 'mk7', name: 'מארק 7', speed: 9, jump: 13, fly: true, pow: '✈️ טס בלי הגבלה', build: iron({ legs: '#c4161c', feet: '#e8b923', hips: '#e8b923', torso: '#c4161c', arms: '#c4161c', hands: '#e8b923', headColor: '#c4161c', gold: '#e8b923', pods: '#e8b923' }) },
-  { id: 'hulk', name: 'הלק באסטר', speed: 8, jump: 12.5, strong: true, fly: true, flyHigh: true, pow: '🚀 טס הכי גבוה • 💪 חזק', build: iron({ scale: 1.5, wide: 1.25, armScale: [1.35, 1.35], legs: '#a8101a', feet: '#c9971a', hips: '#c9971a', torso: '#a8101a', arms: '#a8101a', hands: '#c9971a', headColor: '#a8101a', gold: '#c9971a' }) },
-  { id: 'mk34', name: 'מארק 34', speed: 8.5, jump: 13, fly: true, strong: true, pow: '✈️ טס בלי הגבלה • 💪 חזק', build: iron({ armScale: [1, 1.7], legs: '#a8141c', feet: '#a8b0b8', hips: '#a8b0b8', torso: '#a8141c', arms: '#a8b0b8', hands: '#c3c9cf', headColor: '#a8141c', gold: '#b8c0c8' }) },
-  { id: 'mk43', name: 'מארק 43', speed: 9.5, jump: 13.5, fly: true, flyFast: true, pow: '✈️ טס הכי מהר בלי הגבלה', build: iron({ legs: '#b0101a', feet: '#f0c040', hips: '#f0c040', torso: '#b0101a', arms: '#f0c040', hands: '#b0101a', headColor: '#b0101a', gold: '#f0c040' }) },
+  { id: 'hulk', name: 'הלק באסטר', speed: 8, jump: 12.5, strong: true, fly: true, flyHigh: true, pow: '🚀 טס הכי גבוה • 💪 חזק', build: buildHulkbuster },
+  { id: 'mk34', name: 'מארק 34', speed: 8.5, jump: 13, fly: true, strong: true, pow: '✈️ טס בלי הגבלה • 💪 חזק', build: iron({ motion: 'worker', armScale: [1, 1.7], legs: '#a8141c', feet: '#a8b0b8', hips: '#a8b0b8', torso: '#a8141c', arms: '#a8b0b8', hands: '#c3c9cf', headColor: '#a8141c', gold: '#b8c0c8' }) },
+  { id: 'mk43', name: 'מארק 43', speed: 9.5, jump: 13.5, fly: true, flyFast: true, pow: '✈️ טס הכי מהר בלי הגבלה', build: iron({ motion: 'agile', legs: '#b0101a', feet: '#f0c040', hips: '#f0c040', torso: '#b0101a', arms: '#f0c040', hands: '#b0101a', headColor: '#b0101a', gold: '#f0c040' }) },
   { id: 'patrick', name: 'פטריק', speed: 8, jump: 12.5, strong: true, pow: '💪 חזק — מזיז בלוקים כסופים', build: buildPatrick },
 ];
-const TONY_SUIT = iron({ legs: '#b3121b', feet: '#d4a017', hips: '#d4a017', torso: '#b3121b', arms: '#b3121b', hands: '#d4a017', headColor: '#b3121b', gold: '#d4a017' });
+const TONY_SUIT = iron({ motion: 'agile', legs: '#b3121b', feet: '#d4a017', hips: '#d4a017', torso: '#b3121b', arms: '#b3121b', hands: '#d4a017', headColor: '#b3121b', gold: '#d4a017' });
+
+// Clip-free pose blending keeps idle, walk, jump, and hover continuous.
+const MOTION = {
+  sponge:  { pace: 1.50, stride: 0.89, bob: 0.120, sway: 0.12, arms: 0.80, lean: 0.120, float: 1.0 },
+  patrick: { pace: 1.06, stride: 0.71, bob: 0.125, sway: 0.13, arms: 0.72, lean: 0.075, float: 0.0 },
+  krabs:   { pace: 1.58, stride: 0.72, bob: 0.080, sway: 0.08, arms: 0.45, lean: 0.065, float: 0.0 },
+  runner:  { pace: 1.34, stride: 0.81, bob: 0.073, sway: 0.05, arms: 0.90, lean: 0.165, float: 0.0 },
+  armor:   { pace: 1.15, stride: 0.67, bob: 0.066, sway: 0.040, arms: 0.70, lean: 0.105, float: 0.0 },
+  worker:  { pace: 0.98, stride: 0.74, bob: 0.077, sway: 0.085, arms: 0.61, lean: 0.086, float: 0.0 },
+  agile:   { pace: 1.05, stride: 0.67, bob: 0.073, sway: 0.060, arms: 0.79, lean: 0.250, float: 0.0 },
+  heavy:   { pace: 0.86, stride: 0.57, bob: 0.110, sway: 0.070, arms: 0.75, lean: 0.070, float: 0.0 },
+};
+function animateCharacter(model, dt, frame) {
+  const style = MOTION[model.motion] || MOTION.runner;
+  const pose = model.pose ||= { phase: 0, gait: 0, air: 0, flight: 0, impact: 0, vy: 0, airborne: false };
+  const glide = 1 - Math.exp(-dt * 13);
+  const stepSpeed = Math.min(frame.speed, 12);
+  pose.phase = (pose.phase + stepSpeed * dt * 1.27 * style.pace) % (2 * PI);
+  pose.gait += ((frame.ground ? clamp(stepSpeed / 6.8, 0, 1) : 0) - pose.gait) * glide;
+  pose.air += ((frame.ground ? 0 : 1) - pose.air) * glide;
+  pose.flight += ((frame.flight ? 1 : 0) - pose.flight) * glide;
+  if (frame.ground && pose.airborne && pose.vy < -3.8) pose.impact = Math.min(1, -pose.vy / 14);
+  else pose.impact = Math.max(0, pose.impact - dt * 4.8);
+  pose.airborne = !frame.ground;
+  pose.vy = frame.vy;
+
+  const cycle = Math.sin(pose.phase), swing = cycle * pose.gait;
+  const idle = Math.sin(time * 3.1 + (frame.buddy ? 0.9 : 0));
+  const rise = clamp(frame.vy / 12, -1, 1);
+  const float = frame.float ? pose.air * style.float : 0;
+  const flying = pose.flight;
+  const bounce = style.bob * pose.gait * (1 - Math.cos(pose.phase * 2)) * 0.5;
+  const settled = bounce + idle * 0.023 * (1 - pose.gait) * (1 - pose.air);
+  model.body.position.y = settled - pose.impact * (model.motion === 'heavy' ? 0.23 : 0.13)
+    + Math.sin(time * 8) * 0.07 * flying + (frame.cheer ? Math.abs(Math.sin(time * 10)) * 0.24 : 0);
+  model.body.rotation.x = style.lean * pose.gait + 0.16 * pose.impact + flying * (0.19 + 0.34 * clamp(stepSpeed / 10, 0, 1))
+    - pose.air * (1 - flying) * rise * 0.10;
+  model.body.rotation.z = swing * style.sway + idle * (1 - pose.gait) * 0.025;
+  model.body.rotation.y = -swing * (model.motion === 'heavy' ? 0.086 : 0.047);
+  if (model.head) {
+    model.head.rotation.z = -model.body.rotation.z * 0.49;
+    model.head.rotation.x = -model.body.rotation.x * 0.35;
+  }
+
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    const leg = model.legs[i], arm = model.arms[i];
+    const kick = side * swing;
+    const pulse = Math.sin(time * 8 + i);
+    if (leg) {
+      leg.rotation.x = kick * style.stride * (1 - pose.air)
+        + pose.air * (0.18 + side * (0.19 + rise * 0.18)) * (1 - flying)
+        + flying * (-0.11 + side * 0.09) + float * pulse * 0.17;
+      leg.rotation.z = side * (pose.air * 0.10 + float * 0.14);
+    }
+    if (arm) {
+      const armSwing = model.motion === 'worker' && i === 1 ? style.arms * 0.62 : style.arms;
+      let armX = -kick * armSwing * (1 - pose.air) + 0.05 * idle * (1 - pose.gait);
+      armX += pose.air * (-0.56 - 0.29 * rise) * (1 - flying) + flying * 0.43;
+      let armZ = side * (0.04 + pose.air * 0.27 * (1 - flying) + float * 0.24);
+      if (frame.building) armX = -1.05 + pulse * 0.32;
+      if (frame.pointing && i === 1) armX = -1.65;
+      if (frame.speaking && i === 0) { armX = -1.51 + pulse * 0.19; armZ = -0.36 + pulse * 0.15; }
+      if (frame.cheer) { armX = -2.03; armZ = side * (0.38 + pulse * 0.18); }
+      arm.rotation.x += (armX - arm.rotation.x) * glide;
+      arm.rotation.z += (armZ - arm.rotation.z) * glide;
+    }
+    if (model.elbows) model.elbows[i].rotation.x = -0.25 - Math.abs(kick) * 0.38 - flying * 0.24;
+    if (model.claws) model.claws[i].rotation.z = side * (0.16 + 0.19 * Math.abs(kick) + (frame.cheer ? 0.22 : 0));
+  }
+  if (model.spongeShell) {
+    const squash = pose.impact * 0.11 + swing * 0.035;
+    model.spongeShell.scale.set(1 + squash * 0.5, 1 - squash + Math.max(0, rise) * pose.air * 0.057, 1 + squash * 0.3);
+    model.tie.rotation.x = -0.13 - 0.29 * pose.gait - 0.13 * idle;
+  }
+  blinkModel(model, frame.buddy ? 0.7 : 0);
+  if (model.flames) model.flames.forEach((flame, i) => {
+    flame.visible = flying > 0.12;
+    flame.scale.y = Math.max(0.18, flying) * (0.96 + Math.sin(time * 23 + i * 2) * 0.14);
+  });
+}
 
 // =====================================================================
 //  WORLD
@@ -1386,7 +1604,7 @@ function nextPlaygroundTarget() {
 // =====================================================================
 //  BUDDY — SpongeBob follows you and helps collect (Patrick if you are SpongeBob)
 // =====================================================================
-const BUD = { m: null, kind: '', pos: new THREE.Vector3(2.5, 0, 33), yaw: PI, walk: 0, say: '', sayT: 0, target: null, step: null, stepT: 0, cheerT: 0, guide: true, waitT: 0, best: Infinity, prompted: false, adviceAt: 0, adviceSeen: new Set() };
+const BUD = { m: null, kind: '', pos: new THREE.Vector3(2.5, 0, 33), yaw: PI, say: '', sayT: 0, target: null, step: null, stepT: 0, cheerT: 0, guide: true, waitT: 0, best: Infinity, prompted: false, adviceAt: 0, adviceSeen: new Set() };
 const buddyName = () => BUD.kind === 'sponge' ? 'בובספוג' : 'פטריק';
 let budBubble = null;
 const GUIDE_MAT = new THREE.MeshPhongMaterial({ color: 0xcff4ff, transparent: true, opacity: 0.55, shininess: 150, depthWrite: false });
@@ -1625,36 +1843,28 @@ function updateBuddy(dt) {
     goal = new THREE.Vector3(pp.x - Math.sin(P.yaw) * back + Math.cos(P.yaw) * side, pp.y,
       pp.z - Math.cos(P.yaw) * back - Math.sin(P.yaw) * side);
   }
+  const xBefore = BUD.pos.x, yBefore = BUD.pos.y, zBefore = BUD.pos.z;
   const dv = goal.clone().sub(BUD.pos), dist = dv.length();
   const spd = (tgt || tgtSet) ? 15 : dist > 4 ? 24 : dist > 0.8 ? 13 : 0;
   const moving = spd > 0 && dist > 0.05;
-  if (moving) { BUD.pos.addScaledVector(dv.normalize(), Math.min(dist, spd * dt)); BUD.yaw = lerpAngle(BUD.yaw, Math.atan2(dv.x, dv.z), Math.min(1, dt * 10)); BUD.walk += dt * 12; }
+  if (moving) { BUD.pos.addScaledVector(dv.normalize(), Math.min(dist, spd * dt)); BUD.yaw = lerpAngle(BUD.yaw, Math.atan2(dv.x, dv.z), Math.min(1, dt * 10)); }
   else BUD.yaw = lerpAngle(BUD.yaw, Math.atan2(pp.x - BUD.pos.x, pp.z - BUD.pos.z), dt * 4);
   if (BUD.pos.y < 0) BUD.pos.y = 0;
   if (tgt && BUD.pos.distanceTo(tgt.m.position) < 1.1) collectStud(tgt);
   if (tgtSet && Math.hypot(BUD.pos.x - tgtSet.x, BUD.pos.z - tgtSet.z) < 1.2 && Math.abs(BUD.pos.y - tgtSet.y) < 1.5) { collectSet(tgtSet, true); if (BUD.sayT <= 0) buddySay(tgtSet.type === 'coin' ? 'מטבע של הענק האדום! 🔴' : 'צדף יפה! 🐚', 2); }
-  // model
-  const m = BUD.m; m.root.position.copy(BUD.pos); m.root.rotation.y = BUD.yaw;
+  const m = BUD.m;
+  m.root.position.copy(BUD.pos); m.root.rotation.y = BUD.yaw;
   const air = BUD.pos.y > 0.25;
-  const sw = moving && !air ? Math.sin(BUD.walk) * 0.7 : 0;
-  if (m.legs.length) { m.legs[0].rotation.x = sw; m.legs[1].rotation.x = -sw; }
-  if (m.arms.length) { m.arms[0].rotation.x = air ? -2.5 : -sw * 0.8; m.arms[1].rotation.x = air ? -2.5 : sw * 0.8; }
-  if (BUD.step && m.arms.length) {
+  if (BUD.step) {
     const look = Math.atan2(BUD.step.x - BUD.pos.x, BUD.step.z - BUD.pos.z);
-    m.root.rotation.y = lerpAngle(BUD.yaw, look, 0.65);
-    m.arms[1].rotation.x = -1.8;
+    m.root.rotation.y = lerpAngle(BUD.yaw, look, moving ? 0.28 : 0.65);
   }
-  if (BUD.cheerT > 0) {
-    m.root.position.y += Math.abs(Math.sin(BUD.cheerT * 8)) * 0.45;
-    m.arms.forEach(arm => { arm.rotation.x = -2.6; });
-  }
-  if (m.bob) {
-    m.body.rotation.z = moving ? Math.sin(BUD.walk) * 0.12 : 0.045 * Math.sin(time * 3);
-    if (!moving && BUD.sayT > 0 && BUD.cheerT === 0) {
-      m.arms[0].rotation.x = -2 + Math.sin(time * 11) * 0.35;
-    }
-  }
-  blinkModel(m, 0.7);
+  const elapsed = Math.max(dt, 0.001);
+  animateCharacter(m, dt, {
+    speed: Math.hypot(BUD.pos.x - xBefore, BUD.pos.z - zBefore) / elapsed,
+    ground: !air, vy: (BUD.pos.y - yBefore) / elapsed, float: air, buddy: true,
+    pointing: !!BUD.step, speaking: BUD.sayT > 0, cheer: BUD.cheerT > 0,
+  });
   budBubble.visible = air; budBubble.position.set(BUD.pos.x, BUD.pos.y + 0.95, BUD.pos.z); budBubble.scale.setScalar(1 + Math.sin(time * 4) * 0.04);
 }
 
@@ -1663,7 +1873,7 @@ function updateBuddy(dt) {
 // =====================================================================
 const firstCharacter = CHARS.findIndex(c => c.id === 'krabs');
 const P = { ci: firstCharacter, c: CHARS[firstCharacter], m: null, pos: new THREE.Vector3(0, 0, 30), vel: new THREE.Vector3(), prevY: 0, yaw: PI, r: 0.5, h: 2.4,
-  onGround: true, wasGround: true, jumps: 1, walk: 0, fuel: 100, suitT: 0, flying: false, atkT: 0, safe: new THREE.Vector3(0, 0, 30) };
+  onGround: true, wasGround: true, jumps: 1, celebrate: 0, fuel: 100, suitT: 0, flying: false, atkT: 0, safe: new THREE.Vector3(0, 0, 30) };
 function setCharacter(i, keepPos) {
   const old = P.m; if (old) scene.remove(old.root);
   P.ci = (i + CHARS.length) % CHARS.length; P.c = CHARS[P.ci]; P.suitT = 0;
@@ -1844,6 +2054,7 @@ function collectStud(s) {
   saveSoon();
 }
 function collectGold(o) {
+  P.celebrate = 0.8;
   S.gold.add(o.id); world.remove(o.m); world.remove(o.beam); o.dead = true;
   fanfare(); burstSparkle(o.x, o.y, o.z, 50, ['#ffd23f', '#fff3bf', '#ffe066']);
   $('goldN').textContent = S.gold.size; bump('pGold');
@@ -1922,8 +2133,20 @@ let hintShown = '', nearbyObject = null, nearbyTime = 0, nearbyActivated = false
 function setHint(t) { if (t === hintShown) return; hintShown = t; const h = $('hint'); h.textContent = t; h.classList.toggle('show', !!t); }
 const actName = () => padOn ? 'X' : touchMode ? '"פעולה"' : 'E';
 
+const boosterRing = mesh(new THREE.RingGeometry(0.72, 1, 28),
+  new THREE.MeshBasicMaterial({ color: '#9adcf6', side: THREE.DoubleSide, transparent: true, depthWrite: false }), world);
+boosterRing.rotation.x = -PI / 2;
+boosterRing.castShadow = boosterRing.receiveShadow = false;
+boosterRing.visible = false;
+let boosterRingTime = 0;
+function showHulkPulse(y) {
+  boosterRing.position.set(P.pos.x, y + 0.055, P.pos.z);
+  boosterRingTime = 0.41;
+}
 function updatePlayer(dt) {
   const c = P.c;
+  const xBefore = P.pos.x, zBefore = P.pos.z;
+  const startedGrounded = P.onGround;
   // movement relative to camera
   const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = -fz, rz = fx;
   let mx = rx * move.x + fx * move.y, mz = rz * move.x + fz * move.y;
@@ -1932,11 +2155,15 @@ function updatePlayer(dt) {
   P.vel.x = harbor.liftTime > 0 ? 0 : mx * spd;
   P.vel.z = harbor.liftTime > 0 ? 0 : mz * spd;
   const moving = len > 0.08;
-  if (moving) { P.yaw = lerpAngle(P.yaw, Math.atan2(mx, mz), Math.min(1, dt * 12)); P.walk += dt * spd * 1.3; }
+  if (moving) { P.yaw = lerpAngle(P.yaw, Math.atan2(mx, mz), Math.min(1, dt * 12)); }
   // gentle auto-camera behind player while walking
   if (moving && time - lastCamInput > 1.5 && Math.abs(camInput) < 0.01) camYaw = lerpAngle(camYaw, P.yaw + PI, dt * 0.8 * len);
   if (pressed('jump')) {
-    if (P.onGround) { P.vel.y = c.jump; sfx(420, 0.12, 'square', 0.04, 300); }
+    if (P.onGround) {
+      P.vel.y = c.jump;
+      if (c.id === 'hulk') { showHulkPulse(P.pos.y); sfx(205, 0.25, 'triangle', 0.065, 550); }
+      else sfx(420, 0.12, 'square', 0.04, 300);
+    }
     else if (c.dbl && P.jumps > 0) { P.vel.y = c.jump * 0.92; P.jumps--; burstSparkle(P.pos.x, P.pos.y, P.pos.z, 8, ['#bfefff', '#ffffff']); sfx(640, 0.12, 'sine', 0.05, 400); }
   }
   P.flying = false;
@@ -1946,6 +2173,7 @@ function updatePlayer(dt) {
   }
   P.vel.y -= 30 * dt;
   if (c.float && held.jump && P.vel.y < -2.5 && !P.onGround) P.vel.y = -2.5;
+  const incomingY = P.vel.y;
   P.prevY = P.pos.y; P.pos.addScaledVector(P.vel, dt);
   collideWorld(P);
   P.pos.x = clamp(P.pos.x, -117, 117); P.pos.z = clamp(P.pos.z, -117, 117);
@@ -2004,16 +2232,27 @@ function updatePlayer(dt) {
   // character switching
   if (pressed('next')) setCharacter(P.ci + 1, true);
   if (pressed('prev')) setCharacter(P.ci - 1, true);
+  const velocity = Math.hypot(P.pos.x - xBefore, P.pos.z - zBefore) / Math.max(dt, 0.001);
   updatePlaygrounds(dt);
+  if (c.id === 'hulk' && !startedGrounded && P.onGround && incomingY < -5) {
+    showHulkPulse(P.pos.y);
+    sfx(112, 0.24, 'sine', 0.085, -55);
+  }
+  boosterRingTime = Math.max(0, boosterRingTime - dt);
+  boosterRing.visible = boosterRingTime > 0;
+  if (boosterRing.visible) {
+    boosterRing.scale.setScalar(3.2 - boosterRingTime * 5.2);
+    boosterRing.material.opacity = boosterRingTime;
+  }
   // model
   const m = P.m;
   m.root.position.copy(P.pos); m.root.rotation.y = P.yaw;
-  const sw = moving && P.onGround ? Math.sin(P.walk) * 0.7 : 0;
-  if (m.legs.length) { m.legs[0].rotation.x = P.onGround ? sw : -0.5; m.legs[1].rotation.x = P.onGround ? -sw : 0.3; }
-  if (m.arms.length) { m.arms[0].rotation.x = P.flying ? 0.4 : (held.act && pile ? -1.2 + Math.sin(time * 20) * 0.3 : -sw * 0.8); m.arms[1].rotation.x = P.flying ? 0.4 : (held.act && pile ? -1.2 - Math.sin(time * 20) * 0.3 : sw * 0.8); }
-  if (m.bob) { m.body.position.y = moving && P.onGround ? Math.abs(Math.sin(P.walk)) * 0.15 : 0; m.body.rotation.z = moving ? Math.sin(P.walk) * 0.12 : 0; }
-  blinkModel(m);
-  if (m.flames) m.flames.forEach(f => { f.visible = P.flying; f.scale.y = 0.45 + Math.random() * 0.3; });
+  P.celebrate = Math.max(0, P.celebrate - dt);
+  animateCharacter(m, dt, {
+    speed: velocity, ground: P.onGround, vy: P.vel.y, flight: P.flying && canFly(),
+    float: P.c.float && held.jump && P.vel.y < 0,
+    building: !!pile && pile.progress > 0, cheer: P.celebrate > 0 && P.onGround && velocity < 1,
+  });
   $('fuelWrap').style.visibility = canFly() ? 'visible' : 'hidden'; $('fuel').style.width = P.fuel + '%';
 }
 
@@ -2091,6 +2330,8 @@ function updateWorld(dt) {
     m.head.rotation.y = lerpAngle(m.head.rotation.y, clamp(((look + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI, -0.9, 0.9), dt * 3);
     gi.happy = Math.max(0, gi.happy - dt * 0.5);
     m.root.position.y = gi.happy > 0 ? Math.abs(Math.sin(gi.t * 8)) * 1.2 * gi.happy : 0;
+    m.body.rotation.z = Math.sin(gi.t * 2.5) * (0.018 + gi.happy * 0.08);
+    m.head.rotation.z = -m.body.rotation.z * 0.55;
     if (d < 8) giveToGiant(gi);
     gi.speechT -= dt;
     for (const b of gi.builtBricks) { if (b.t > 0) { b.t -= dt; if (b.t <= 0) { b.m.visible = true; sfx(400 + Math.random() * 400, 0.06, 'square', 0.04); burstSparkle(b.m.position.x, b.m.position.y, b.m.position.z, 4); } } }
@@ -2292,8 +2533,9 @@ function makePortraits() {
   const rim = new THREE.DirectionalLight(0x91d7ff, 0.72); rim.position.set(-2, 2, -2); sc.add(rim);
   const cam = new THREE.PerspectiveCamera(30, 0.9, 0.1, 100);
   for (const c of CHARS) {
-    const m = c.build(); m.root.rotation.y = 0.29; sc.add(m.root);
-    cam.position.set(0, m.h * 0.55, m.h * 2.12 + 0.91); cam.lookAt(0, m.h * 0.5, 0);
+    const m = c.build(); m.root.rotation.y = c.id === 'hulk' ? 0.38 : 0.29; sc.add(m.root);
+    const distance = c.id === 'hulk' ? m.h * 2.28 + 0.91 : m.h * 2.12 + 0.91;
+    cam.position.set(0, m.h * 0.55, distance); cam.lookAt(0, m.h * 0.5, 0);
     r.render(sc, cam); c.portrait = r.domElement.toDataURL(); sc.remove(m.root);
   }
   r.dispose();
