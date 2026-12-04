@@ -78,14 +78,19 @@
   .btn.gray{background:#607d8b;box-shadow:0 5px 0 #37474f}
   .focus{outline:5px solid #ffeb3b;outline-offset:4px}
   #grid{display:grid;grid-template-columns:repeat(4,minmax(120px,190px));gap:12px;margin:10px 0}
-  .card{background:rgba(255,255,255,.12);border:3px solid rgba(255,255,255,.4);border-radius:16px;padding:6px;text-align:center;cursor:pointer}
-  .card.sel{border-color:#ffeb3b;background:rgba(255,235,59,.18)}
-  .card img{width:100%;aspect-ratio:9/10;object-fit:contain;display:block}
+  .card{background:radial-gradient(ellipse at 50% 40%,var(--portrait-glow,#365674),#172945 75%);border:3px solid rgba(255,255,255,.4);border-radius:16px;padding:6px;text-align:center;cursor:pointer}
+  .card:nth-child(1){--portrait-glow:#886830}
+  .card:nth-child(2){--portrait-glow:#287b88}
+  .card:nth-child(3),.card:nth-child(6){--portrait-glow:#576694}
+  .card:nth-child(4),.card:nth-child(5),.card:nth-child(7){--portrait-glow:#8b4849}
+  .card:nth-child(8){--portrait-glow:#804a8c}
+  .card.sel,.card:hover{border-color:#ffeb3b}
+  .card img{width:100%;height:clamp(79px,25vh,176px);aspect-ratio:9/10;object-fit:contain;display:block}
   .card b{display:block;font-size:19px}
   .card small{display:block;font-size:13px;opacity:.9;min-height:34px}
   .row{display:flex;flex-wrap:wrap;justify-content:center}
   .keys{font-size:15px;opacity:.85}
-  @media (max-width:700px){#grid{grid-template-columns:repeat(4,1fr);gap:6px}.card small{display:none}.card b{font-size:14px}
+  @media (max-width:700px){#grid{grid-template-columns:repeat(4,1fr);gap:6px}.card img{height:auto}.card small{display:none}.card b{font-size:14px}
     .pill{font-size:16px;padding:3px 10px}#mini{width:96px;height:96px}#topBtns{top:112px}}
   @media(max-width:950px){#buddyHelp{top:76px;left:auto;right:12px;width:min(230px,58vw)}}
   @media(max-width:510px){
@@ -149,7 +154,7 @@
 <div id="menu" class="ov">
   <h1>עולם הענק האדום</h1>
   <p style="font-size:clamp(18px,3vw,26px)">לחקור, לאסוף ולבנות — עם הענק האדום והענק הירוק!</p>
-  <p>עקבו אחרי בובספוג לרובע הבועות. חפשו שלוש פנינים במזללה, באחו המדוזות ובלגונה. 🫧<br>התקרבו לאוצרות כדי לאסוף אותם. התקרבו למתקנים והם יפעלו מעצמם.<br>באי מחכים גם הענקים, חלקי הלגו שלהם ו־13 לבני זהב!</p>
+  <p>עקבו אחרי בובספוג לרובע הבועות. חפשו שלוש פנינים במזללה, באחו המדוזות ובלגונה. 🫧<br>התקרבו לאוצרות כדי לאסוף אותם. התקרבו למתקנים והם יפעלו מעצמם.<br>אפשר להיכנס למזללה ולתיאטרון, לעלות על הקרוסלה ולאסוף גלויות מהאי!</p>
   <div class="row"><button class="btn focusable" id="bStart">התחל לשחק</button></div>
   <p class="keys">מקלדת: WASD/חיצים לזוז • רווח לקפוץ (להחזיק = לטוס) • E או J פעולה • Q/Tab דמות הבאה • C בחירת דמות • גרירת עכבר או Z/X מסובבים מצלמה • H הפעלה או הפסקה של ההדרכה</p>
   <p class="keys">🎮 שלט: הסטיק השמאלי מזיז את הדמות, הימני מסובב את המצלמה • A לקפיצה • X לפעולה • LB/RB להחלפה מהירה • Y לבחירת דמות • כפתור התצוגה להדרכה • Start לעצירה</p>
@@ -300,14 +305,19 @@ const FACES = {
     g.fillStyle = '#fff'; g.fillRect(110, 190, 14, 18); g.fillRect(132, 190, 14, 18);
     g.fillStyle = 'rgba(242,140,80,0.6)'; g.beginPath(); g.arc(62, 160, 12, 0, 7); g.fill(); g.beginPath(); g.arc(194, 160, 12, 0, 7); g.fill();
   }),
-  patrick: () => canvasTex(256, 256, g => {
-    for (const x of [100, 156]) {
-      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(x, 110, 20, 32, 0, 0, 7); g.fill(); g.strokeStyle = '#333'; g.lineWidth = 3; g.stroke();
-      g.fillStyle = '#000'; g.beginPath(); g.arc(x + 4, 116, 8, 0, 7); g.fill();
+  shorts: () => canvasTex(256, 96, g => {
+    g.fillStyle = '#8dcc49'; g.fillRect(0, 0, 256, 96);
+    g.fillStyle = '#5c9d36'; g.fillRect(0, 0, 256, 13);
+    g.strokeStyle = '#d4ef75'; g.lineWidth = 3; g.setLineDash([6, 4]);
+    g.beginPath(); g.moveTo(0, 78); g.lineTo(256, 78); g.stroke();
+    for (const [x, y, size] of [[48, 42, 9], [119, 55, 8], [187, 34, 11], [229, 56, 7]]) {
+      g.fillStyle = '#9356bd';
+      for (let i = 0; i < 5; i++) {
+        const angle = i * 2 * PI / 5;
+        g.beginPath(); g.ellipse(x + Math.cos(angle) * size, y + Math.sin(angle) * size, size, size * 0.65, angle, 0, 2 * PI); g.fill();
+      }
+      g.fillStyle = '#ffd675'; g.beginPath(); g.arc(x, y, size * 0.38, 0, 2 * PI); g.fill();
     }
-    g.strokeStyle = '#222'; g.lineWidth = 6; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(76, 66); g.lineTo(112, 72); g.moveTo(144, 72); g.lineTo(180, 66); g.stroke();
-    g.beginPath(); g.arc(128, 160, 36, 0.12 * PI, 0.88 * PI); g.stroke();
   }),
 };
 
@@ -353,6 +363,23 @@ function minifig(o) {
   head.position.y = 2.12; head.castShadow = true; body.add(head);
   if (o.hair) mesh(GEO.cyl, M(o.hair), body, 0, 2.37, -0.02, 0.6, 0.12, 0.6);
   else mesh(GEO.cyl, M(o.headColor), body, 0, 2.4, 0, 0.3, 0.1, 0.3);
+  if (o.flames) {
+    const trim = mat(o.gold, o.unique);
+    const core = mat('#a9ffff', false, { emissive: 0x31b9e9 });
+    for (const side of [-1, 1]) {
+      const leg = legs[side < 0 ? 0 : 1], arm = arms[side < 0 ? 0 : 1];
+      mesh(GEO.box, trim, leg, 0, -0.25, 0.22, 0.19, 0.22, 0.08);
+      mesh(GEO.box, M(o.hips), leg, 0, -0.53, -0.2, 0.25, 0.2, 0.11);
+      mesh(GEO.box, trim, arm, side * 0.105, -0.18, 0.13, 0.16, 0.24, 0.12);
+      mesh(GEO.box, M(o.arms), body, side * 0.18, 1.28, -0.22, 0.25, 0.55, 0.19);
+      mesh(GEO.box, core, body, side * 0.18, 1.17, -0.326, 0.065, 0.23, 0.035);
+    }
+  } else if (o.hair) {
+    mesh(GEO.box, M(o.hair), body, 0, 2.29, -0.15, 0.49, 0.19, 0.25);
+    const fringe = mesh(GEO.box, M(o.hair), body, -0.13, 2.37, 0.15, 0.27, 0.13, 0.21);
+    fringe.rotation.z = 0.15;
+    mesh(GEO.box, M('#526277'), body, 0, 1.27, -0.18, 0.4, 0.36, 0.06);
+  }
   const model = { root, body, legs, arms, head, h: 2.45 * s, r: 0.42 * s * (o.wide || 1) };
   if (o.flames) addFlames(model, [[legs[0], 0, -0.98, 0.04], [legs[1], 0, -0.98, 0.04]]);
   return model;
@@ -370,9 +397,16 @@ function buildSponge() {
   mesh(GEO.box, mat('#8b5a2b'), body, 0, 0.66, 0, 1.0, 0.22, 0.42);
   mesh(GEO.box, mat('#ffffff'), body, 0, 0.83, 0, 1.0, 0.12, 0.42);
   mesh(GEO.box, mat('#d62828'), body, 0, 0.74, 0.22, 0.08, 0.2, 0.02);
-  const y = mat('#f7e64a'), fm = new THREE.MeshPhongMaterial({ map: FACES.sponge(), shininess: 30 });
-  const b = new THREE.Mesh(GEO.box, [y, y, y, y, fm, y]); b.scale.set(1.0, 1.0, 0.4); b.position.y = 1.39; b.castShadow = true; body.add(b);
-  mesh(GEO.cyl, y, body, 0, 1.95, 0, 0.36, 0.1, 0.36);
+  const y = mat('#f7e64a');
+  spongeFace ||= new THREE.MeshPhongMaterial({ map: FACES.sponge(), shininess: 58 });
+  const b = new THREE.Mesh(GEO.box, [y, y, y, y, spongeFace, y]); b.scale.set(1.0, 1.0, 0.4); b.position.y = 1.39; b.castShadow = true; body.add(b);
+  for (const x of [-0.24, 0.24]) mesh(GEO.stud, y, body, x, 1.92, 0, 0.85, 0.67, 0.85);
+  for (const side of [-1, 1]) {
+    mesh(GEO.sph, mat('#d1ad28'), body, side * 0.47, 1.68, -0.13, 0.12, 0.14, 0.19);
+    mesh(GEO.sph, mat('#d1ad28'), body, side * 0.30, 1.25, -0.199, 0.14, 0.13, 0.07);
+    const collar = mesh(GEO.box, mat('#fff6db'), body, side * 0.11, 0.84, 0.218, 0.16, 0.056, 0.04);
+    collar.rotation.z = side * 0.34;
+  }
   for (const side of [-1, 1]) {
     const p = new THREE.Group(); p.position.set(side * 0.55, 1.12, 0); body.add(p);
     mesh(GEO.box, mat('#ffffff'), p, side * 0.04, -0.02, 0, 0.16, 0.12, 0.16);
@@ -382,21 +416,59 @@ function buildSponge() {
   }
   return { root, body, legs, arms, h: 2.0, r: 0.5 };
 }
+// Shared toy parts are reused when a character is selected or becomes the guide.
+const patrickBody = new THREE.LatheGeometry([
+  [0, 0.66], [0.36, 0.66], [0.53, 0.91], [0.58, 1.19], [0.53, 1.43],
+  [0.43, 1.69], [0.29, 1.98], [0.14, 2.24], [0.07, 2.31], [0, 2.32],
+].map(([r, y]) => new THREE.Vector2(r, y)), 16);
+const patrickSmileShape = new THREE.Shape();
+patrickSmileShape.moveTo(-0.17, 0.046);
+patrickSmileShape.quadraticCurveTo(0, -0.045, 0.17, 0.046);
+patrickSmileShape.quadraticCurveTo(0.105, -0.12, 0, -0.118);
+patrickSmileShape.quadraticCurveTo(-0.105, -0.12, -0.17, 0.046);
+const patrickSmile = new THREE.ShapeGeometry(patrickSmileShape);
+let patrickPrint, spongeFace;
 function buildPatrick() {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const shape = new THREE.Shape(), R = 1.15, r = 0.5;
-  for (let i = 0; i < 10; i++) {
-    const a = PI / 2 + i * PI / 5, rad = i % 2 ? r : R, x = Math.cos(a) * rad, y = Math.sin(a) * rad;
-    i ? shape.lineTo(x, y) : shape.moveTo(x, y);
+  const arms = [], legs = [], eyePivots = [];
+  const skin = mat('#f58da5'), cheek = mat('#ec6488'), shorts = mat('#8dcc49');
+  patrickPrint ||= new THREE.MeshPhongMaterial({ map: FACES.shorts(), shininess: 60 });
+  mesh(patrickBody, skin, body, 0, 0, 0, 1, 1, 0.76);
+  const pants = new THREE.Mesh(GEO.box, [shorts, shorts, shorts, shorts, patrickPrint, patrickPrint]);
+  pants.position.set(0, 0.74, 0); pants.scale.set(1.05, 0.38, 0.79); pants.castShadow = true; body.add(pants);
+  mesh(GEO.cyl, mat('#eba2b8'), body, 0, 2.36, 0, 0.19, 0.09, 0.19);
+  mesh(GEO.sph, cheek, body, 0, 1.01, 0.44, 0.13, 0.12, 0.045);
+  mesh(patrickSmile, mat('#692a4c'), body, 0, 1.405, 0.443);
+  mesh(GEO.sph, mat('#ff768e'), body, 0, 1.316, 0.446, 0.13, 0.042, 0.032);
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Group(); leg.position.set(side * 0.26, 0.62, 0); body.add(leg);
+    mesh(GEO.box, shorts, leg, 0, -0.03, 0, 0.43, 0.25, 0.61);
+    mesh(GEO.sph, skin, leg, side * 0.035, -0.44, 0.07, 0.38, 0.37, 0.64);
+    legs.push(leg);
+
+    const arm = new THREE.Group(); arm.position.set(side * 0.44, 1.39, 0); body.add(arm);
+    const upper = mesh(GEO.sph, skin, arm, side * 0.22, -0.18, 0, 0.35, 0.66, 0.36);
+    upper.rotation.z = side * 0.65;
+    mesh(GEO.sph, skin, arm, side * 0.40, -0.34, 0.01, 0.26, 0.35, 0.3).rotation.z = side * 0.63;
+    arms.push(arm);
+
+    const eye = new THREE.Group(); eye.position.set(side * 0.151, 1.68, 0.32); body.add(eye);
+    mesh(GEO.sph, mat('#fff8f1'), eye, 0, 0, 0, 0.245, 0.34, 0.15);
+    mesh(GEO.sph, mat('#302035'), eye, 0.015, 0.005, 0.071, 0.095, 0.145, 0.05);
+    mesh(GEO.sph, mat('#fffdf7'), eye, -0.012, 0.043, 0.096, 0.037, 0.047, 0.026);
+    eyePivots.push(eye);
+    const brow = mesh(GEO.box, mat('#99334f'), body, side * 0.14, 1.91, 0.246, 0.15, 0.036, 0.038);
+    brow.rotation.z = side * 0.135;
+    for (let i = 0; i < 3; i++) mesh(GEO.sph, cheek, body, side * (0.28 + i * 0.048),
+      1.415 + (i % 2) * 0.045, 0.386 - i * 0.023, 0.058, 0.054, 0.028);
   }
-  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.46, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 2 });
-  g.translate(0, 0, -0.23);
-  mesh(g, mat('#f6a3b7'), body, 0, 1.15, 0);
-  mesh(GEO.box, mat('#7fc241'), body, 0, 0.78, 0, 0.88, 0.36, 0.66);
-  for (const [x, yy] of [[-0.25, 0.7], [0.2, 0.85], [0.3, 0.65]]) mesh(GEO.sph, mat('#9b59d0'), body, x, yy, 0.34, 0.1, 0.1, 0.04);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), new THREE.MeshBasicMaterial({ map: FACES.patrick(), transparent: true }));
-  face.position.set(0, 1.42, 0.32); body.add(face);
-  return { root, body, legs: [], arms: [], h: 2.3, r: 0.55, bob: true };
+  return { root, body, legs, arms, eyePivots, h: 2.3, r: 0.55, bob: true };
+}
+function blinkModel(model, offset = 0) {
+  if (!model.eyePivots) return;
+  const phase = (time + offset) % 4.8;
+  const height = phase < 0.18 ? 1 - 0.9 * Math.sin(phase / 0.18 * PI) : 1;
+  model.eyePivots.forEach(eye => { eye.scale.y = height; });
 }
 function buildKrabs() {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
@@ -415,17 +487,25 @@ function buildKrabs() {
     mesh(GEO.sph, mat('#ffffff'), body, side * 0.18, 2.16, 0.14, 0.28, 0.28, 0.28);
     mesh(GEO.sph, mat('#111111'), body, side * 0.18, 2.16, 0.27, 0.11, 0.11, 0.06);
   }
-  mesh(GEO.box, mat('#7a1510'), body, 0, 1.28, 0.42, 0.34, 0.05, 0.03);
+  mesh(GEO.sph, mat('#7a1510'), body, 0, 1.29, 0.403, 0.39, 0.19, 0.12);
+  mesh(GEO.box, mat('#fff3d1'), body, 0, 1.335, 0.462, 0.21, 0.057, 0.026);
+  mesh(GEO.box, mat('#62b8ed'), body, 0, 0.91, 0.426, 0.47, 0.21, 0.075);
+  mesh(GEO.box, mat('#edba54'), body, 0, 0.725, 0.397, 0.18, 0.107, 0.085);
+  mesh(GEO.stud, mat('#edba54'), body, 0.14, 1.032, 0.42, 0.24, 0.34, 0.24).rotation.x = PI / 2;
   for (const side of [-1, 1]) {
     const p = new THREE.Group(); p.position.set(side * 0.66, 1.18, 0); body.add(p);
     mesh(GEO.cyl, mat('#e0352b'), p, side * 0.06, -0.18, 0, 0.12, 0.36, 0.12);
     const c1 = mesh(GEO.sph, mat('#e0352b'), p, side * 0.02, -0.5, 0.06, 0.26, 0.42, 0.18); c1.rotation.z = side * 0.3;
     const c2 = mesh(GEO.sph, mat('#c42a22'), p, side * 0.16, -0.5, 0.06, 0.2, 0.36, 0.16); c2.rotation.z = -side * 0.3;
+    mesh(GEO.stud, mat('#f25e44'), p, side * 0.055, -0.43, 0.155, 0.25, 0.45, 0.25).rotation.x = PI / 2;
     arms.push(p);
   }
   return { root, body, legs, arms, h: 2.3, r: 0.6 };
 }
-const iron = (o) => () => minifig(Object.assign({ face: FACES.helmet(o.headColor, o.gold), reactor: true, flames: true }, o));
+const iron = o => {
+  let face;
+  return () => minifig({ ...o, face: face ||= FACES.helmet(o.headColor, o.gold), reactor: true, flames: true });
+};
 const CHARS = [
   { id: 'sponge', name: 'בובספוג', speed: 9, jump: 13, dbl: true, float: true, pow: '⏫ קפיצה כפולה • 🫧 ריחוף', build: buildSponge },
   { id: 'krabs', name: 'מר קראב', speed: 8.5, jump: 12.5, magnet: 3.2, pow: '🧲 מושך מטבעות מרחוק', build: buildKrabs },
@@ -754,6 +834,7 @@ function buildWorld() {
   [[-50, -100], [-65, -80], [-85, -95], [-105, -70], [-58, -40], [-95, -5], [-110, 30], [-70, 45], [-50, 60], [-80, 85], [-100, 105], [-62, 108]].forEach((p, i) => addSetItem('shell', 'shell' + i, p[0], 0, p[1]));
   for (let i = 0; i < 6; i++) clouds.push(cloud(sr(-100, 100), sr(35, 50), sr(-100, 100)));
   buildHarbor();
+  buildPlaygrounds();
   // world stud instances
   const inst = new THREE.InstancedMesh(GEO.stud, new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 70 }), studInst.length);
   const mtx = new THREE.Matrix4(), col = new THREE.Color();
@@ -836,6 +917,7 @@ function harborSign(parent, title, x, y, z, width, height, color, rotation = 0) 
     new THREE.MeshBasicMaterial({ map: texture }), new THREE.MeshBasicMaterial({ map: texture })],
     parent, x, y, z, width, height, 0.18);
   sign.rotation.y = rotation;
+  return sign;
 }
 
 function addHarborStop(id, x, z, label, enter) {
@@ -885,11 +967,19 @@ function buildHarbor() {
   brick(-10, 0, 24, 0.35, 2.75, 0.35, '#876547');
 
   // A brick-built harbor diner with a patio and a tilting service bell.
-  brick(-58, 0, 50, 14, 1.2, 8, '#37b6a8');
-  brick(-58, 1.2, 50, 14, 3.6, 8, '#ffe5ab');
-  for (let i = 0; i < 4; i++) brick(-58, 4.8 + i * 0.6, 50, 15 - i * 2, 0.6, 9 - i * 1.3, '#eb785c');
+  const dinerRoof = [];
+  brick(-58, 0.015, 50, 14, 0.13, 8, '#9dd5bc', { solid: false });
+  brick(-58, 0, 53.8, 14, 4.8, 0.4, '#ffe5ab');
+  for (const side of [-1, 1]) {
+    brick(-58 + side * 6.8, 0, 50, 0.42, 4.8, 8, '#ffe5ab');
+    brick(-58 + side * 4.22, 0, 46.02, 5.56, 4.8, 0.42, '#ffe5ab');
+    brick(-58 + side * 1.48, 0, 45.75, 0.29, 3.25, 0.46, '#287a8f');
+  }
+  dinerRoof.push(brick(-58, 3.18, 46.02, 2.95, 1.62, 0.42, '#ffe5ab'));
+  for (let i = 0; i < 4; i++) dinerRoof.push(brick(-58, 4.8 + i * 0.6, 50, 15 - i * 2, 0.6, 9 - i * 1.3, '#eb785c', { solid: false }));
+  indoorRooms.push({ x: -58, z: 50, halfX: 6.5, halfZ: 3.95, roof: dinerRoof });
   for (let i = 0; i < 6; i++) {
-    brick(-64.5 + i * 2.6, 3.2, 45.5, 2.6, 0.26, 1.8, i % 2 ? '#fff2b8' : '#f78059', { solid: false });
+    dinerRoof.push(brick(-64.5 + i * 2.6, 3.2, 45.5, 2.6, 0.26, 1.8, i % 2 ? '#fff2b8' : '#f78059', { solid: false }));
   }
   for (const x of [-62.8, -53.2]) {
     for (const [z, angle] of [[45.94, PI / 2], [54.06, PI / 2]]) {
@@ -897,11 +987,11 @@ function buildHarbor() {
       mesh(GEO.cyl, mat('#90e9f7', false, { emissive: 0x19485f }), world, x, 2.6, z + (z > 50 ? 0.17 : -0.17), 1.43, 0.18, 1.43).rotation.x = angle;
     }
   }
-  brick(-58, 0.2, 45.84, 2.2, 2.65, 0.4, '#287a8f', { solid: false });
-  harborSign(world, 'המזללה של קראב', -58, 5.05, 45.4, 10, 1.45, '#c14246');
-  harborSign(world, 'המזללה של קראב', -58, 5.05, 54.6, 10, 1.45, '#c14246');
+  brick(-58, 0.025, 45.72, 2.5, 0.1, 1, '#287a8f', { solid: false });
+  dinerRoof.push(harborSign(world, 'המזללה של קראב', -58, 5.05, 45.4, 10, 1.45, '#c14246'));
+  dinerRoof.push(harborSign(world, 'המזללה של קראב', -58, 5.05, 54.6, 10, 1.45, '#c14246'));
   for (const side of [-1, 1]) {
-    const claw = new THREE.Group(); world.add(claw);
+    const claw = new THREE.Group(); world.add(claw); dinerRoof.push(claw);
     claw.position.set(-58 + side * 2.5, 8.3, 49); claw.rotation.z = side * -0.38;
     mesh(GEO.box, mat('#de5948'), claw, 0, -0.9, 0, 0.65, 1.4, 0.7);
     mesh(GEO.box, mat('#f98862'), claw, 0, 0, 0, 1.8, 0.85, 0.78);
@@ -910,6 +1000,31 @@ function buildHarbor() {
     for (const x of [-0.55, 0.55]) mesh(GEO.stud, mat('#ffa47a'), claw, x, 0, -0.48, 1.25, 0.8, 1.25).rotation.x = PI / 2;
   }
   brick(-58, 0.02, 41.6, 13, 0.15, 7.5, '#dfa18a', { solid: false });
+  brick(-61.4, 0, 52.45, 4.5, 0.95, 1.15, '#d96e54');
+  for (const x of [-62.5, -60.4]) {
+    mesh(GEO.cyl, mat('#4a3a46'), world, x, 1.02, 52.45, 1.3, 0.11, 0.79);
+    mesh(GEO.cyl, mat('#8d4934'), world, x, 1.13, 52.45, 0.67, 0.15, 0.55);
+    mesh(GEO.sph, mat('#f4bd68'), world, x, 1.26, 52.45, 0.72, 0.29, 0.59);
+    mesh(GEO.stud, mat('#72a64c'), world, x, 1.16, 52.45, 1.2, 0.62, 1.04);
+  }
+  harborSign(world, 'המטבח', -61.7, 2.75, 53.51, 4.8, 1.12, '#bf5151');
+  for (const z of [48.35, 51.1]) {
+    mesh(GEO.cyl, mat('#bf6665'), world, -54, 1.02, z, 1.55, 0.21, 1.55);
+    mesh(GEO.cyl, mat('#8c6548'), world, -54, 0.47, z, 0.36, 0.96, 0.36);
+    brick(-52.6, 0, z, 0.6, 0.51, 1.42, '#efc67d', { solid: false });
+    mesh(GEO.cyl, mat('#fff0d4'), world, -54, 1.15, z, 0.66, 0.06, 0.66);
+  }
+  addHarborStop('dinerKitchen', -61.0, 50.45, 'להכין מנה 🍔', () => {
+    if (S.pickups.has('postcardDiner')) { toast('🍔 המטבח מריח נהדר!'); return; }
+    S.pickups.add('dinerMeal'); saveSoon();
+    sfx(640, 0.22, 'triangle', 0.06, 890);
+    toast('🍔 המנה מוכנה! קחו אותה לשולחן.');
+  });
+  addHarborStop('dinerTable', -55.25, 50.8, 'להגיש בשולחן 🍽️', () => {
+    if (S.pickups.has('postcardDiner')) { toast('🍽️ תודה על המנה!'); return; }
+    if (!S.pickups.has('dinerMeal')) { toast('🍔 קודם מכינים מנה ליד הדלפק במטבח.'); return; }
+    collectPostcard('postcardDiner', -54, 1.5, 50.8);
+  });
   const bell = mesh(GEO.sph, mat('#ffca5d'), world, -58, 1.3, 40.6, 1.15, 0.85, 1.15);
   brick(-58, 0, 41.4, 1.8, 0.95, 1.5, '#b7514b');
   // Animated bell and pearl share the same counter.
@@ -1034,7 +1149,7 @@ function updateHarbor(dt, pc) {
 function nextHarborTarget() {
   let stop, label, tip, done, chimeStop = false;
   if (!S.pickups.has('pearlDiner')) {
-    stop = harbor.stops[0]; label = '🔔 המזללה של קראב';
+    stop = harbor.stops.find(s => s.id === 'dinerBell'); label = '🔔 המזללה של קראב';
     tip = 'התקרבו לפעמון שעל הדלפק. הוא יצלצל מעצמו!';
     done = () => S.pickups.has('pearlDiner');
   } else if (!S.pickups.has('pearlMeadow')) {
@@ -1073,6 +1188,185 @@ function harborGuideStep(target) {
   return best;
 }
 
+// ---------------------------------------------------------------- playground attractions
+const bubbleGates = [
+  { x: 10, z: 42, color: '#56d6f4', note: 523 },
+  { x: 17, z: 48, color: '#ff80b8', note: 659 },
+  { x: 24, z: 41, color: '#9f8dff', note: 784 },
+  { x: 28, z: 47, color: '#f4bb4e', note: 1047 },
+];
+const carousel = { x: 50, z: 22, radius: 4.3, riding: 0 };
+const theater = { x: -105, z: 68, playing: 0 };
+const indoorRooms = [];
+const postcardIds = ['postcardGates', 'postcardStage', 'postcardRide', 'postcardDiner'];
+const countGates = () => bubbleGates.filter(gate => S.pickups.has(gate.id)).length;
+const countPostcards = () => postcardIds.filter(id => S.pickups.has(id)).length;
+
+function collectPostcard(id, x, y, z) {
+  if (S.pickups.has(id)) return;
+  S.pickups.add(id); saveSoon();
+  burstSparkle(x, y, z, 26);
+  fanfare();
+  toast(`🎟️ מצאתם גלויה! ${countPostcards()} מתוך ${postcardIds.length}`, 3);
+}
+
+function buildPlaygrounds() {
+  // The gates light up and play a scale as the player walks through.
+  harborSign(world, 'מסלול הבועות', 16, 4.5, 51, 7.8, 1.45, '#2f729e');
+  for (const [i, gate] of bubbleGates.entries()) {
+    gate.id = `playgroundGate${i}`;
+    gate.flash = 0;
+    const { x, z, color } = gate;
+    const arch = new THREE.Group(); arch.position.set(x, 0, z); world.add(arch);
+    const geo = new THREE.TorusGeometry(1.95, 0.23, 6, 22, PI);
+    gate.light = new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: S.pickups.has(gate.id) ? 0.36 : 0.08 });
+    mesh(geo, gate.light, arch, 0, 1.45);
+    mesh(GEO.box, mat(color), arch, 0, 0.085, 0, 5.1, 0.17, 3.4).castShadow = false;
+    for (const side of [-1, 1]) {
+      mesh(GEO.box, mat('#f7e8d4'), arch, side * 1.95, 0.74, 0, 0.36, 1.48, 0.49);
+      const pin = mesh(GEO.stud, mat(color), arch, side * 1.95, 0.64, -0.28, 0.6, 0.7, 0.6);
+      pin.rotation.x = PI / 2;
+    }
+    gate.float = mesh(GEO.sph, mat('#dcf9ff', false, { emissive: 0x47849b }), arch, 0, 3.9, 0, 0.63, 0.63, 0.63);
+    gate.float.castShadow = false;
+  }
+
+  // The carousel carries anyone who steps onto its deck; jumping steps off.
+  const turntable = new THREE.Group(); turntable.position.set(carousel.x, 0, carousel.z); world.add(turntable);
+  carousel.m = turntable;
+  mesh(GEO.cyl, mat('#304986'), turntable, 0, 0.12, 0, 9.15, 0.24, 9.15);
+  mesh(GEO.cyl, mat('#71d3d7'), turntable, 0, 0.33, 0, 8.8, 0.19, 8.8);
+  mesh(GEO.cyl, mat('#fec55c'), turntable, 0, 2.37, 0, 0.46, 4.3, 0.46);
+  mesh(GEO.cone, mat('#ff826c'), turntable, 0, 4.8, 0, 9, 1.55, 9);
+  mesh(GEO.stud, mat('#fff0a3'), turntable, 0, 5.69, 0, 2.7, 1.2, 2.7);
+  for (let i = 0; i < 8; i++) {
+    const angle = i * PI / 4, x = Math.sin(angle) * 3.55, z = Math.cos(angle) * 3.55;
+    const color = ['#fbd780', '#9af1e6', '#ff98b8', '#aa9bee'][i % 4];
+    const pod = new THREE.Group(); pod.position.set(x, 0, z); pod.rotation.y = angle; turntable.add(pod);
+    mesh(GEO.box, mat(color), pod, 0, 0.59, 0, 1.4, 0.28, 0.88);
+    mesh(GEO.box, mat(color), pod, 0, 0.83, -0.44, 1.4, 0.53, 0.19);
+    mesh(GEO.cyl, mat('#ffdc8e'), pod, 0, 2.18, -0.44, 0.085, 2.9, 0.085);
+    const light = mesh(GEO.sph, mat(color, false, { emissive: 0x55382b }), pod, 0, 4.18, 0.42, 0.33, 0.33, 0.33);
+    light.castShadow = false;
+  }
+  harborSign(world, 'קרוסלת האלמוגים', 49, 2.6, 16.1, 7.7, 1.35, '#26597b');
+  mesh(GEO.cyl, mat('#d7ac67'), world, 49, 1.05, 16.1, 0.35, 2.1, 0.35);
+
+  // A walk-in theater with a removable roof and a playable shell on the stage.
+  const { x, z } = theater;
+  brick(x, 0.02, z, 12.4, 0.1, 12, '#7f8ebf', { solid: false });
+  brick(x, 0, z - 5.8, 12.4, 4.4, 0.55, '#735bb0');
+  for (const side of [-1, 1]) {
+    brick(x + side * 6, 0, z, 0.52, 4.4, 12, '#6854a0');
+    brick(x + side * 4.25, 0, z + 5.8, 3.5, 4.4, 0.52, '#8565ba');
+  }
+  const roof = brick(x, 4.5, z, 12.9, 1, 12.6, '#b88dd7', { solid: false });
+  brick(x, 0.02, z - 3, 9.8, 0.13, 4.5, '#d49ddf', { solid: false });
+  const shell = new THREE.Group(); shell.position.set(x, 2.35, z - 5.22); world.add(shell);
+  theater.shell = shell;
+  for (let i = -2; i <= 2; i++) {
+    const fan = mesh(GEO.sph, mat(i % 2 ? '#ff9bc3' : '#fdc397'), shell, i * 0.49, Math.abs(i) * -0.18, 0.08, 0.88, 2.36, 0.41);
+    fan.rotation.z = i * -0.31;
+  }
+  mesh(GEO.sph, mat('#fff6ce'), shell, 0, -0.76, 0.35, 0.91, 0.61, 0.35);
+  for (const dx of [-3.2, 3.2]) for (const dz of [1.2, 3.3]) {
+    brick(x + dx, 0, z + dz, 2.15, 0.45, 0.76, '#fac281', { solid: false });
+    brick(x + dx, 0.45, z + dz + 0.32, 2.15, 0.51, 0.22, '#ed945f', { solid: false });
+  }
+  harborSign(world, 'תיאטרון הצדפים', x, 3.98, z + 6.18, 7.8, 1.35, '#563b86');
+  addHarborStop('shellStage', x, z - 1.8, 'לנגן על הבמה 🎵', () => {
+    theater.playing = 2.1;
+    [523, 659, 784, 659, 880].forEach((note, i) => setTimeout(() => sfx(note, 0.29, 'sine', 0.075), i * 140));
+    burstSparkle(x, 2, z - 3, 17, ['#fd97c9', '#99edff', '#fff4ae']);
+    collectPostcard('postcardStage', x, 0.9, z - 2);
+  });
+  indoorRooms.push({ x, z, halfX: 5.8, halfZ: 5.6, roof: [roof] });
+}
+
+function updatePlaygrounds(dt) {
+  for (const gate of bubbleGates) {
+    const near = Math.hypot(gate.x - P.pos.x, gate.z - P.pos.z) < 1.95 && P.pos.y < 1.8;
+    if (near && !gate.near) {
+      gate.flash = 1;
+      sfx(gate.note, 0.23, 'triangle', 0.065);
+      burstSparkle(gate.x, 1.7, gate.z, 9, [gate.color, '#f8fbff']);
+      if (!S.pickups.has(gate.id)) {
+        S.pickups.add(gate.id); saveSoon();
+        if (countGates() === bubbleGates.length) collectPostcard('postcardGates', gate.x, 1.1, gate.z);
+        else toast(`🫧 שערי בועות: ${countGates()} מתוך ${bubbleGates.length}`);
+      }
+    }
+    gate.near = near;
+    gate.flash = Math.max(0, gate.flash - dt * 1.7);
+    const glow = S.pickups.has(gate.id) ? 0.35 : 0.08;
+    gate.light.emissiveIntensity = glow + gate.flash * 0.9;
+    gate.float.position.y = 3.9 + 0.21 * Math.sin(time * 3 + gate.x);
+  }
+
+  const delta = dt * 0.81;
+  carousel.m.rotation.y += delta;
+  const dx = P.pos.x - carousel.x, dz = P.pos.z - carousel.z;
+  const atDeck = Math.hypot(dx, dz) < carousel.radius;
+  const onDeck = atDeck && P.pos.y <= 0.41 && P.vel.y <= 0;
+  if (onDeck) { P.onGround = true; P.vel.y = 0; }
+  carousel.riding = onDeck ? carousel.riding + dt : 0;
+  if (onDeck) {
+    P.pos.x = carousel.x + Math.cos(delta) * dx + Math.sin(delta) * dz;
+    P.pos.z = carousel.z - Math.sin(delta) * dx + Math.cos(delta) * dz;
+    P.pos.y = 0.41;
+    if (carousel.riding >= 1.65 && !S.pickups.has('postcardRide')) collectPostcard('postcardRide', P.pos.x, 1.35, P.pos.z);
+  }
+
+  theater.playing = Math.max(0, theater.playing - dt);
+  theater.shell.rotation.z = theater.playing > 0 ? Math.sin(time * 10) * theater.playing * 0.065 : 0;
+  for (const room of indoorRooms) {
+    const inside = Math.abs(P.pos.x - room.x) < room.halfX && Math.abs(P.pos.z - room.z) < room.halfZ && P.pos.y < 3.85;
+    room.inside = inside;
+    room.roof.forEach(part => { part.visible = !inside; });
+  }
+}
+
+function nextPlaygroundTarget() {
+  const choices = [];
+  const nextGate = bubbleGates.find(gate => !S.pickups.has(gate.id));
+  if (nextGate) choices.push({ x: nextGate.x, z: nextGate.z, label: '🫧 מסלול הבועות',
+    tip: 'עברו דרך השער המואר. כל שער מנגן צליל אחר!', done: () => S.pickups.has(nextGate.id) });
+  if (!S.pickups.has('postcardStage')) choices.push({
+    x: theater.x, z: theater.z + 7.1, label: '🎵 תיאטרון הצדפים',
+    tip: 'היכנסו דרך הדלת הרחבה ונגנו על הבמה.', done: () => S.pickups.has('postcardStage'),
+    step: () => {
+      const entered = indoorRooms[1].inside || (Math.abs(P.pos.x - theater.x) < 1.65 && P.pos.z < theater.z + 7.6 && P.pos.z > theater.z + 4.8);
+      return { x: theater.x, y: 0, z: entered ? theater.z - 1.8 : theater.z + 7.1 };
+    },
+  });
+  if (!S.pickups.has('postcardRide')) choices.push({
+    x: carousel.x - 2.9, z: carousel.z, label: '🎠 קרוסלת האלמוגים',
+    tip: 'התקרבו לקרוסלה ועלו עליה לסיבוב!', done: () => S.pickups.has('postcardRide'),
+  });
+  if (!S.pickups.has('postcardDiner')) choices.push({
+    x: -58, z: 44, label: '🍔 המטבח של קראב',
+    tip: 'היכנסו למזללה, הכינו מנה במטבח והגישו אותה ליד השולחן.',
+    done: () => S.pickups.has('postcardDiner'),
+    step: () => {
+      const indoors = indoorRooms[0].inside;
+      const entered = indoors || (Math.abs(P.pos.x + 58) < 1.35 && P.pos.z > 44.3 && P.pos.z < 46.2);
+      if (!entered) {
+        const inFrontOfBell = P.pos.z < 42.9 && P.pos.z > 34 && Math.abs(P.pos.x + 58) < 2.4;
+        if (inFrontOfBell) return { x: P.pos.x < -58 ? -60.6 : -55.4, y: 0, z: 43.4 };
+        return { x: -58, y: 0, z: 44.7 };
+      }
+      if (!indoors) return { x: -58, y: 0, z: 47.1 };
+      return S.pickups.has('dinerMeal') ? { x: -55.25, y: 0, z: 50.8 } : { x: -61, y: 0, z: 50.45 };
+    },
+  });
+  let best = null, closest = Infinity;
+  for (const choice of choices) {
+    const distance = Math.hypot(P.pos.x - choice.x, P.pos.z - choice.z);
+    if (distance < closest) { best = choice; closest = distance; }
+  }
+  return best && { ...best, y: 0 };
+}
+
 // =====================================================================
 //  BUDDY — SpongeBob follows you and helps collect (Patrick if you are SpongeBob)
 // =====================================================================
@@ -1109,7 +1403,7 @@ const GOLD_TIPS = {
   g8: 'טפסו לגג הראשון ובנו גשר לגג הבא.',
 };
 function findBuddyTarget() {
-  const next = nextHarborTarget();
+  const next = nextHarborTarget() || nextPlaygroundTarget();
   if (next) return next;
   let best = null;
   // Use height so a balloon far overhead is not treated as a nearby pickup.
@@ -1209,7 +1503,7 @@ function updateBuddy(dt) {
   if (BUD.target) {
     BUD.stepT -= dt;
     if (BUD.stepT <= 0) {
-      BUD.step = BUD.target.harbor ? harborGuideStep(BUD.target) : BUD.target;
+      BUD.step = BUD.target.step ? BUD.target.step() : BUD.target.harbor ? harborGuideStep(BUD.target) : BUD.target;
       BUD.stepT = 0.24;
     }
     const targetDistance = Math.hypot(BUD.target.x - pp.x, BUD.target.y - pp.y, BUD.target.z - pp.z);
@@ -1271,7 +1565,13 @@ function updateBuddy(dt) {
     m.root.position.y += Math.abs(Math.sin(BUD.cheerT * 8)) * 0.45;
     m.arms.forEach(arm => { arm.rotation.x = -2.6; });
   }
-  if (m.bob) m.body.rotation.z = moving ? Math.sin(BUD.walk) * 0.12 : 0;
+  if (m.bob) {
+    m.body.rotation.z = moving ? Math.sin(BUD.walk) * 0.12 : 0.045 * Math.sin(time * 3);
+    if (!moving && BUD.sayT > 0 && BUD.cheerT === 0) {
+      m.arms[0].rotation.x = -2 + Math.sin(time * 11) * 0.35;
+    }
+  }
+  blinkModel(m, 0.7);
   budBubble.visible = air; budBubble.position.set(BUD.pos.x, BUD.pos.y + 0.95, BUD.pos.z); budBubble.scale.setScalar(1 + Math.sin(time * 4) * 0.04);
 }
 
@@ -1620,6 +1920,7 @@ function updatePlayer(dt) {
   // character switching
   if (pressed('next')) setCharacter(P.ci + 1, true);
   if (pressed('prev')) setCharacter(P.ci - 1, true);
+  updatePlaygrounds(dt);
   // model
   const m = P.m;
   m.root.position.copy(P.pos); m.root.rotation.y = P.yaw;
@@ -1627,6 +1928,7 @@ function updatePlayer(dt) {
   if (m.legs.length) { m.legs[0].rotation.x = P.onGround ? sw : -0.5; m.legs[1].rotation.x = P.onGround ? -sw : 0.3; }
   if (m.arms.length) { m.arms[0].rotation.x = P.flying ? 0.4 : (held.act && pile ? -1.2 + Math.sin(time * 20) * 0.3 : -sw * 0.8); m.arms[1].rotation.x = P.flying ? 0.4 : (held.act && pile ? -1.2 - Math.sin(time * 20) * 0.3 : sw * 0.8); }
   if (m.bob) { m.body.position.y = moving && P.onGround ? Math.abs(Math.sin(P.walk)) * 0.15 : 0; m.body.rotation.z = moving ? Math.sin(P.walk) * 0.12 : 0; }
+  blinkModel(m);
   if (m.flames) m.flames.forEach(f => { f.visible = P.flying; f.scale.y = 0.45 + Math.random() * 0.3; });
   $('fuelWrap').style.visibility = canFly() ? 'visible' : 'hidden'; $('fuel').style.width = P.fuel + '%';
 }
@@ -1738,6 +2040,7 @@ function updateBubble() {
   b.style.top = clamp((1 - v.y) / 2 * innerHeight, 170, innerHeight - 40) + 'px';
 }
 
+let indoorView = 0;
 const shoreColor = new THREE.Color('#79d7e8'), islandSky = new THREE.Color('#8fd3ff');
 function updateCamera(dt) {
   const coastal = clamp((-P.pos.x - 23) / 37, 0, 1);
@@ -1747,8 +2050,10 @@ function updateCamera(dt) {
   if (Math.abs(camPitchInput) > 0.01) { camPitch = clamp(camPitch + camPitchInput * dt * 1.4, 0.08, 1.15); lastCamInput = time; }
   const tgt = new THREE.Vector3(P.pos.x, P.pos.y + P.h * 0.75, P.pos.z);
   camTarget.lerp(tgt, 1 - Math.exp(-dt * 10));
-  const d = camDist * camZoom;
-  camera.position.set(camTarget.x + Math.sin(camYaw) * Math.cos(camPitch) * d, camTarget.y + Math.sin(camPitch) * d, camTarget.z + Math.cos(camYaw) * Math.cos(camPitch) * d);
+  indoorView += ((indoorRooms.some(room => room.inside) ? 1 : 0) - indoorView) * (1 - Math.exp(-dt * 7));
+  const pitch = THREE.MathUtils.lerp(camPitch, 1.14, indoorView);
+  const d = THREE.MathUtils.lerp(camDist * camZoom, 5.8, indoorView);
+  camera.position.set(camTarget.x + Math.sin(camYaw) * Math.cos(pitch) * d, camTarget.y + Math.sin(pitch) * d, camTarget.z + Math.cos(camYaw) * Math.cos(pitch) * d);
   if (camera.position.y < 0.6) camera.position.y = 0.6;
   camera.lookAt(camTarget);
   sun.position.set(P.pos.x + 30, P.pos.y + 60, P.pos.z + 25); sun.target.position.copy(P.pos);
@@ -1776,6 +2081,9 @@ function drawMini() {
   for (const o of golds) if (!o.dead && !o.hidden) { mctx.fillStyle = Math.floor(time * 3) % 2 ? '#ffd23f' : '#fff3bf'; mctx.fillRect(X(o.x) - 3, Z(o.z) - 3, 6, 6); }
   for (const it of setItems) if (!it.dead) dot(it.x, it.z, it.type === 'coin' ? '#ff2d2d' : it.type === 'balloon' ? '#ff9ff3' : '#ffb3c6', 1.6);
   for (const stop of harbor.stops) dot(stop.x, stop.z, '#58e0e5', 2.2);
+  for (const gate of bubbleGates) if (!S.pickups.has(gate.id)) dot(gate.x, gate.z, '#c070ed', 2);
+  dot(carousel.x, carousel.z, '#ffc5ff', 3);
+  dot(theater.x, theater.z, '#c9a7ff', 3);
   if (BUD.m) dot(BUD.pos.x, BUD.pos.z, BUD.kind === 'sponge' ? '#f7e64a' : '#ff92c2', 3);
   if (BUD.target) {
     const { x, z } = BUD.target;
@@ -1851,7 +2159,7 @@ function onKey(code) {
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'Tab'].includes(code)) keyUsed = true;
   if (code === 'KeyM') { muted = !muted; $('bMute').textContent = muted ? 'צליל: כבוי' : 'צליל: פועל'; }
   if (state === 'play') {
-    if (code === 'Escape' || code === 'KeyP') { $('pauseStats').innerHTML = `⭐ לבני זהב: ${S.gold.size}/13<br>🔴 ${S.setCount.coin}/20 • 🎈 ${S.setCount.balloon}/15 • 🐚 ${S.setCount.shell}/12<br>🫧 פניני הרובע: ${pearlTotal()}/3 • 💎 זכוכית ים: ${$('glassN').textContent}/18<br>מטבעות: ${S.studs.toLocaleString('he-IL')}<br>חלקים אדומים: ${S.redGiven}/5 • ירוקים: ${S.greenGiven}/5`; show('pause'); }
+    if (code === 'Escape' || code === 'KeyP') { $('pauseStats').innerHTML = `⭐ לבני זהב: ${S.gold.size}/13<br>🔴 ${S.setCount.coin}/20 • 🎈 ${S.setCount.balloon}/15 • 🐚 ${S.setCount.shell}/12<br>🫧 פניני הרובע: ${pearlTotal()}/3 • 💎 זכוכית ים: ${$('glassN').textContent}/18<br>🎟️ גלויות מהאי: ${countPostcards()} מתוך ${postcardIds.length}<br>מטבעות: ${S.studs.toLocaleString('he-IL')}<br>חלקים אדומים: ${S.redGiven}/5 • ירוקים: ${S.greenGiven}/5`; show('pause'); }
     if (code === 'KeyC') openPick();
     if (code === 'KeyH') toggleBuddyGuide();
     return;
@@ -1883,11 +2191,12 @@ function makePortraits() {
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   r.setSize(180, 200); r.setPixelRatio(1);
   const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x777777, 0.9));
-  const dl = new THREE.DirectionalLight(0xffffff, 0.6); dl.position.set(2, 3, 4); sc.add(dl);
+  const dl = new THREE.DirectionalLight(0xfff1dc, 0.74); dl.position.set(2, 3, 4); sc.add(dl);
+  const rim = new THREE.DirectionalLight(0x91d7ff, 0.72); rim.position.set(-2, 2, -2); sc.add(rim);
   const cam = new THREE.PerspectiveCamera(30, 0.9, 0.1, 100);
   for (const c of CHARS) {
-    const m = c.build(); m.root.rotation.y = 0.4; sc.add(m.root);
-    cam.position.set(0, m.h * 0.55, m.h * 2.5 + 1.2); cam.lookAt(0, m.h * 0.5, 0);
+    const m = c.build(); m.root.rotation.y = 0.29; sc.add(m.root);
+    cam.position.set(0, m.h * 0.55, m.h * 2.12 + 0.91); cam.lookAt(0, m.h * 0.5, 0);
     r.render(sc, cam); c.portrait = r.domElement.toDataURL(); sc.remove(m.root);
   }
   r.dispose();
