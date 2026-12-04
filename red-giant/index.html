@@ -40,8 +40,10 @@
   #progIn{height:100%;width:0;background:linear-gradient(90deg,#4caf50,#cddc39)}
   #topBtns{position:absolute;top:168px;left:10px;display:flex;flex-direction:column;gap:8px;pointer-events:auto}
   #buddyHelp{position:absolute;z-index:2;top:10px;left:172px;width:min(220px,28vw);display:grid;gap:6px;pointer-events:auto}
-  #bGuide{background:#fff1a5;color:#332400;border:2px solid #fff;border-radius:12px;padding:8px 10px;
+  #buddyButtons{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+  #bGuide,#bAskBuddy{background:#fff1a5;color:#332400;border:2px solid #fff;border-radius:12px;padding:8px 10px;
     font:800 16px "Segoe UI",Arial,sans-serif;cursor:pointer;min-height:40px}
+  #bAskBuddy{background:#e1f6ff;border-color:#fff;padding-inline:9px}
   #guideStatus{display:flex;align-items:center;gap:8px;background:#243357ed;padding:8px 10px;border-radius:12px;pointer-events:none}
   #guideStatus strong,#guideStatus small{display:block}
   #guideStatus small{color:#d9f4ff;margin-top:2px}
@@ -51,7 +53,14 @@
     border-radius:12px;padding:6px 10px;cursor:pointer}
   #bubble{position:fixed;transform:translate(-50%,-100%);background:#fff;color:#222;font-size:19px;font-weight:700;padding:10px 16px;
     border-radius:18px;max-width:300px;text-align:center;pointer-events:none;box-shadow:0 4px 0 #0003;display:none}
-  .bub2{position:fixed;transform:translate(-50%,-100%);background:#fff59d;color:#333;font-size:16px;font-weight:800;padding:6px 12px;border-radius:14px;pointer-events:none;display:none;width:max-content;max-width:min(260px,80vw);text-align:center;box-shadow:0 3px 0 #0003}
+  .bub2{position:fixed;z-index:3;transform:translate(-50%,-100%);background:#fff5ad;color:#2d2630;
+    border:2px solid #fff9d6;font-size:clamp(14px,2.2vw,17px);font-weight:700;line-height:1.37;padding:8px 12px;border-radius:16px;
+    pointer-events:none;width:max-content;max-width:min(252px,76vw);text-align:right;box-shadow:0 4px 0 #3d2b5233}
+  .bub2[data-buddy="patrick"]{background:#ffe1ee;border-color:#fff0f7}
+  #buddySpeaker{display:block;color:#5a3f26;font-size:.82em}
+  .bub2::after{content:"";position:absolute;top:100%;left:calc(50% - 9px);border:9px solid transparent;border-top-color:#fff5ad;border-bottom:0}
+  .bub2[data-buddy="patrick"]::after{border-top-color:#ffe1ee}
+  .bub2.docked::after{display:none}
   #bubble:after{content:"";position:absolute;bottom:-12px;left:50%;margin-left:-10px;border:12px solid transparent;border-top-color:#fff;border-bottom:0}
   /* touch */
   #touch{position:fixed;inset:0;pointer-events:none}
@@ -130,7 +139,10 @@
   <div id="charBox"><div id="charName"></div><div id="charPow"></div><div id="fuelWrap"><div id="fuel"></div></div></div>
   <canvas id="mini" width="150" height="150" aria-label="מפת האי"></canvas>
   <div id="buddyHelp">
-    <button id="bGuide" aria-pressed="false" aria-keyshortcuts="H"></button>
+    <div id="buddyButtons">
+      <button id="bGuide" aria-pressed="false" aria-keyshortcuts="H"></button>
+      <button id="bAskBuddy" aria-keyshortcuts="G">עזרה</button>
+    </div>
     <div id="guideStatus" class="hidden">
       <span id="guideArrow" aria-hidden="true">↑</span>
       <div><strong id="guideTitle" role="status"></strong><small id="guideDetail"></small></div>
@@ -142,7 +154,10 @@
   <div id="prog"><div id="progIn"></div></div>
 </div>
 <div id="bubble"></div>
-<div id="bubble2" class="bub2"></div>
+<div id="bubble2" class="bub2 hidden" role="status">
+  <strong id="buddySpeaker"></strong>
+  <span id="buddySpeech"></span>
+</div>
 
 <div id="touch" class="hidden">
   <div id="joy"><div id="knob"></div></div>
@@ -155,9 +170,10 @@
   <h1>עולם הענק האדום</h1>
   <p style="font-size:clamp(18px,3vw,26px)">לחקור, לאסוף ולבנות — עם הענק האדום והענק הירוק!</p>
   <p>עקבו אחרי בובספוג לרובע הבועות. חפשו שלוש פנינים במזללה, באחו המדוזות ובלגונה. 🫧<br>התקרבו לאוצרות כדי לאסוף אותם. התקרבו למתקנים והם יפעלו מעצמם.<br>אפשר להיכנס למזללה ולתיאטרון, לעלות על הקרוסלה ולאסוף גלויות מהאי!</p>
+  <p>צריכים רעיון? לחצו על ״עזרה״ ובובספוג יציע מה לנסות.</p>
   <div class="row"><button class="btn focusable" id="bStart">התחל לשחק</button></div>
-  <p class="keys">מקלדת: WASD/חיצים לזוז • רווח לקפוץ (להחזיק = לטוס) • E או J פעולה • Q/Tab דמות הבאה • C בחירת דמות • גרירת עכבר או Z/X מסובבים מצלמה • H הפעלה או הפסקה של ההדרכה</p>
-  <p class="keys">🎮 שלט: הסטיק השמאלי מזיז את הדמות, הימני מסובב את המצלמה • A לקפיצה • X לפעולה • LB/RB להחלפה מהירה • Y לבחירת דמות • כפתור התצוגה להדרכה • Start לעצירה</p>
+  <p class="keys">מקלדת: WASD/חיצים לזוז • רווח לקפוץ (להחזיק = לטוס) • E או J פעולה • Q/Tab דמות הבאה • C בחירת דמות • גרירת עכבר או Z/X מסובבים מצלמה • H הפעלה או הפסקה של ההדרכה • G בקשת עזרה</p>
+  <p class="keys">🎮 שלט: הסטיק השמאלי מזיז את הדמות, הימני מסובב את המצלמה • A לקפיצה • X לפעולה • LB/RB להחלפה מהירה • Y לבחירת דמות • כפתור התצוגה להדרכה • לחיצה על הסטיק הימני לבקשת עזרה • Start לעצירה</p>
 </div>
 
 <div id="pick" class="ov hidden">
@@ -1370,7 +1386,7 @@ function nextPlaygroundTarget() {
 // =====================================================================
 //  BUDDY — SpongeBob follows you and helps collect (Patrick if you are SpongeBob)
 // =====================================================================
-const BUD = { m: null, kind: '', pos: new THREE.Vector3(2.5, 0, 33), yaw: PI, walk: 0, say: '', sayT: 0, target: null, step: null, stepT: 0, cheerT: 0, guide: true, waitT: 0, best: Infinity, prompted: false };
+const BUD = { m: null, kind: '', pos: new THREE.Vector3(2.5, 0, 33), yaw: PI, walk: 0, say: '', sayT: 0, target: null, step: null, stepT: 0, cheerT: 0, guide: true, waitT: 0, best: Infinity, prompted: false, adviceAt: 0, adviceSeen: new Set() };
 const buddyName = () => BUD.kind === 'sponge' ? 'בובספוג' : 'פטריק';
 let budBubble = null;
 const GUIDE_MAT = new THREE.MeshPhongMaterial({ color: 0xcff4ff, transparent: true, opacity: 0.55, shininess: 150, depthWrite: false });
@@ -1385,6 +1401,75 @@ function setupBuddy() {
   if (started) buddySay(BUD.guide ? 'אני אמשיך להראות את הדרך! 🫧' : 'אני כאן! אפשר להפעיל את ההדרכה.');
 }
 function buddySay(t, dur = 2.5) { BUD.say = t; BUD.sayT = dur; }
+
+function nearbyBuddyAdvice() {
+  if (P.pos.y > 4) return null;
+  const near = (x, z, radius = 10) => Math.hypot(P.pos.x - x, P.pos.z - z) < radius;
+  const missing = id => !S.pickups.has(id);
+  const interaction = findInteract();
+  if (interaction?.kind === 'silver' && !P.c.strong) {
+    return 'הבלוק הזה כבד. נסו להתקרב אליו בתור פטריק או הלק באסטר!';
+  }
+  if (indoorRooms[0].inside && missing('postcardDiner')) {
+    return missing('dinerMeal')
+      ? 'בואו נכין מנה! פשוט התקרבו לדלפק במטבח. 🍔'
+      : 'המנה מוכנה! עכשיו התקרבו לשולחן העגול והגישו אותה. 🍽️';
+  }
+  if (near(-58, 46, 9)) {
+    if (missing('pearlDiner')) return 'נסו להתקרב לפעמון שבחוץ. אולי מר קראב השאיר לנו שם פנינה! 🔔';
+    if (missing('postcardDiner')) return 'הדלת הכחולה פתוחה! בואו ניכנס ונעזור במטבח. 🍔';
+  }
+  if (missing('pearlMeadow') && harborChimes.some(chime => near(chime.x, chime.z, 9))) {
+    return 'התקרבו לכל אחד משלושת פעמוני המדוזות. יחד הם מנגנים מנגינה! 🎵';
+  }
+  if (near(lagoon.x, lagoon.z, 11) && missing('pearlLagoon')) {
+    return 'עמדו על העיגול בלגונה. הבועה תרים אתכם עד לפנינה! 🫧';
+  }
+  if (near(theater.x, theater.z, 11) && missing('postcardStage')) {
+    return indoorRooms[1].inside ? 'עלו על הבמה ליד הצדף הגדול. בואו ננגן! 🎵'
+      : 'בואו ניכנס דרך הפתח הרחב של התיאטרון. יש בפנים במה שאפשר לנגן עליה! 🎵';
+  }
+  if (near(carousel.x, carousel.z, 11) && missing('postcardRide')) {
+    return 'עלו על הקרוסלה והישארו לסיבוב. כשתרצו לרדת, אפשר לקפוץ! 🎠';
+  }
+  if (missing('postcardGates') && bubbleGates.some(gate => missing(gate.id) && near(gate.x, gate.z, 8))) {
+    return 'עברו דרך ארבעת שערי הבועות. לכל שער יש צליל משלו! 🫧';
+  }
+  if (interaction?.kind === 'pile') return 'הישארו לרגע ליד ערימת הלבנים. היא תתחיל להיבנות!';
+  if (interaction?.kind === 'gift') return 'בואו נתקרב למתנה. היא תיפתח כשתגיעו! 🎁';
+  return null;
+}
+function buddyTargetAdvice(target) {
+  if (!target) return null;
+  if (Math.hypot(P.pos.x - target.x, P.pos.z - target.z) < 15 && target.tip) return target.tip;
+  const label = target.label.replace(/^[^\p{L}\p{N}]+\s+/u, '');
+  return BUD.guide
+    ? `האוצר הבא: ${label}. אני אראה את הכיוון עם הבועות! 🫧`
+    : `מה כדאי לחפש? ${label}. הפעילו את ההדרכה אם תרצו שאלווה אתכם! 🫧`;
+}
+function offerBuddyAdvice(line) {
+  BUD.adviceSeen.add(line);
+  BUD.adviceAt = time + 8;
+  buddySay(line, 5.5);
+}
+function askBuddy() {
+  const target = BUD.target && !BUD.target.done() ? BUD.target : findBuddyTarget();
+  offerBuddyAdvice(nearbyBuddyAdvice() || buddyTargetAdvice(target) ||
+    'איזה צוות! כבר אספנו את האוצרות. רוצים לחזור לסיבוב בקרוסלה? 🎠');
+}
+function updateBuddyAdvice() {
+  if (!BUD.guide || BUD.sayT > 0 || time < BUD.adviceAt) return;
+  BUD.adviceAt = time + 0.45;
+  const nearby = nearbyBuddyAdvice();
+  if (nearby && !BUD.adviceSeen.has(nearby)) { offerBuddyAdvice(nearby); return; }
+  if (!BUD.target || BUD.prompted) return;
+  const close = Math.hypot(P.pos.x - BUD.target.x, P.pos.z - BUD.target.z) < 13;
+  if ((close && BUD.target.tip) || BUD.waitT > 5) {
+    const suggestion = buddyTargetAdvice(BUD.target);
+    BUD.prompted = true;
+    if (suggestion && !BUD.adviceSeen.has(suggestion)) offerBuddyAdvice(suggestion);
+  }
+}
 const guideTrail = Array.from({ length: 5 }, () => {
   const bubble = new THREE.Mesh(GEO.sph, GUIDE_MAT);
   bubble.visible = false;
@@ -1431,6 +1516,7 @@ function findBuddyTarget() {
 function updateGuideButton() {
   $('bGuide').textContent = BUD.guide ? 'הפסקת ההדרכה' : `🫧 הדרכה מ${buddyName()}`;
   $('bGuide').setAttribute('aria-pressed', String(BUD.guide));
+  $('bAskBuddy').setAttribute('aria-label', `בקשו עזרה מ${buddyName()}`);
 }
 function setBuddyTarget(target) {
   BUD.target = target;
@@ -1509,11 +1595,8 @@ function updateBuddy(dt) {
     const targetDistance = Math.hypot(BUD.target.x - pp.x, BUD.target.y - pp.y, BUD.target.z - pp.z);
     if (targetDistance < BUD.best - 2) { BUD.best = targetDistance; BUD.waitT = 0; }
     else BUD.waitT += dt;
-    if (BUD.waitT > 5 && !BUD.prompted && BUD.sayT <= 0) {
-      buddySay(targetDistance < 13 && BUD.target.tip ? BUD.target.tip : 'אני מחכה! עקבו אחרי הבועות. 🫧', 3.5);
-      BUD.prompted = true;
-    }
   }
+  updateBuddyAdvice();
   // The buddy picks up loose coins and shells when following the player.
   let tgt = null, bd = 1e9, tgtSet = null;
   if (BUD.cheerT === 0) {
@@ -1641,7 +1724,7 @@ function readPad() {
   const dz = v => Math.abs(v) < 0.18 ? 0 : v;
   return {
     lx: dz(gp.axes[0] || 0), ly: dz(gp.axes[1] || 0), rx: dz(gp.axes[2] || 0), ry: dz(gp.axes[3] || 0),
-    left: b(14), right: b(15), up: b(12), down: b(13), a: b(0), x: b(2) || b(1), y: b(3), lb: b(4), rb: b(5), lt: b(6), rt: b(7), start: b(9), back: b(8)
+    left: b(14), right: b(15), up: b(12), down: b(13), a: b(0), x: b(2) || b(1), y: b(3), lb: b(4), rb: b(5), lt: b(6), rt: b(7), start: b(9), back: b(8), r3: b(11)
   };
 }
 function readInput() {
@@ -1671,6 +1754,7 @@ function readInput() {
       if (edge('back') || (edge('y') && state === 'pick')) onKey('Escape');
     } else if (edge('y')) openPick();
     else if (edge('back')) toggleBuddyGuide();
+    else if (edge('r3')) askBuddy();
     if (edge('start')) onKey('Escape');
     padPrev = gp;
   }
@@ -2020,14 +2104,25 @@ function updateWorld(dt) {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
 }
 
+const buddyBubbleAnchor = new THREE.Vector3();
 function updateBuddyBubble() {
-  const b = $('bubble2');
-  if (state !== 'play' || BUD.sayT <= 0 || !BUD.m) { b.style.display = 'none'; return; }
-  const v = new THREE.Vector3(BUD.pos.x, BUD.pos.y + 2.4, BUD.pos.z).project(camera);
-  if (Math.abs(v.z) > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) { b.style.display = 'none'; return; }
-  b.style.display = 'block'; if (b.textContent !== BUD.say) b.textContent = BUD.say;
-  b.style.left = clamp((v.x + 1) / 2 * innerWidth, 110, innerWidth - 110) + 'px';
-  b.style.top = clamp((1 - v.y) / 2 * innerHeight, 60, innerHeight - 20) + 'px';
+  const bubble = $('bubble2');
+  if (state !== 'play' || BUD.sayT <= 0 || !BUD.m) { bubble.classList.add('hidden'); return; }
+  const v = buddyBubbleAnchor.set(BUD.pos.x, BUD.pos.y + 2.28, BUD.pos.z).project(camera);
+  const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
+  const margin = Math.min(145, innerWidth * 0.44);
+  const narrow = innerWidth <= 510 && innerHeight > innerWidth;
+  const docked = Math.abs(v.z) > 1 || x < margin || x > innerWidth - margin ||
+    y < (narrow ? innerHeight * 0.64 : Math.min(260, innerHeight * 0.44)) || y > innerHeight * 0.73;
+  bubble.classList.toggle('docked', docked);
+  bubble.dataset.buddy = BUD.kind;
+  const speaker = $('buddySpeaker'), speech = $('buddySpeech');
+  const name = buddyName();
+  if (speaker.textContent !== name) speaker.textContent = name;
+  if (speech.textContent !== BUD.say) speech.textContent = BUD.say;
+  bubble.style.left = docked ? '50%' : x + 'px';
+  bubble.style.top = docked ? (narrow ? '66%' : '58%') : y + 'px';
+  bubble.classList.remove('hidden');
 }
 function updateBubble() {
   const b = $('bubble');
@@ -2162,6 +2257,7 @@ function onKey(code) {
     if (code === 'Escape' || code === 'KeyP') { $('pauseStats').innerHTML = `⭐ לבני זהב: ${S.gold.size}/13<br>🔴 ${S.setCount.coin}/20 • 🎈 ${S.setCount.balloon}/15 • 🐚 ${S.setCount.shell}/12<br>🫧 פניני הרובע: ${pearlTotal()}/3 • 💎 זכוכית ים: ${$('glassN').textContent}/18<br>🎟️ גלויות מהאי: ${countPostcards()} מתוך ${postcardIds.length}<br>מטבעות: ${S.studs.toLocaleString('he-IL')}<br>חלקים אדומים: ${S.redGiven}/5 • ירוקים: ${S.greenGiven}/5`; show('pause'); }
     if (code === 'KeyC') openPick();
     if (code === 'KeyH') toggleBuddyGuide();
+    if (code === 'KeyG') askBuddy();
     return;
   }
   const f = focusables(); if (!f.length) return;
@@ -2183,6 +2279,7 @@ $('bReset').onclick = () => { if (confirm('להתחיל את כל המשחק מ�
 $('bKeep').onclick = () => show('play');
 $('bSwap').onclick = openPick;
 $('bGuide').onclick = toggleBuddyGuide;
+$('bAskBuddy').onclick = askBuddy;
 $('bPause').onclick = () => onKey('Escape');
 addEventListener('gamepadconnected', () => { padOn = true; setFocus(focusIdx); });
 
