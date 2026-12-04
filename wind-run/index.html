@@ -21,7 +21,13 @@
   .hud bdi{font-size:19px}
   .speed{min-width:105px!important}
   .meter{display:block;width:100%;height:5px;margin-top:5px;background:#627f65;border:0;border-radius:8px;overflow:hidden;position:relative}
-  #boostFill{display:block;width:100%;height:100%;background:#cffa86;transform-origin:right;padding:0}
+  #boostFill,#superFill{display:block;width:100%;height:100%;background:#cffa86;transform-origin:right;padding:0}
+  #superFill{background:#ffd569}
+  #superHud.ready{border-color:#ffe787;background:#63531b}
+  #zoneName{position:absolute;top:83px;right:13px;border-radius:999px;background:#193d42e8;border:1px solid #d8ffff91;
+    color:#fff6d9;padding:6px 13px;font-size:13px}
+  #superTouch{position:absolute;pointer-events:auto;left:12px;top:59px;background:#ffd674;color:#23382f;padding:8px 14px;min-height:40px}
+  #superTouch:disabled{background:#fff6d8;color:#6a685a;cursor:default;opacity:.76}
   #pause{position:absolute;pointer-events:auto;top:12px;left:12px;padding:10px 12px}
   #notice{position:absolute;top:21%;left:50%;transform:translateX(-50%);max-width:min(85vw,440px);width:max-content;
     border-radius:14px;background:var(--paper);color:var(--ink);padding:9px 15px;text-align:center;box-shadow:0 3px #15352b75}
@@ -34,7 +40,11 @@
   .panel .controls{font-size:14px;font-weight:600;border-top:1px solid #babc9c;padding-top:12px}
   .actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
   .actions button,.actions a{padding:11px 14px}
-  .actions button{background:#bff085;font-size:19px;box-shadow:0 3px var(--ink)}
+  .actions button{background:#bff085;font-size:17px;box-shadow:0 3px var(--ink)}
+  .actions #blueCourse{background:#b6edf3}
+  .actions #greenCourse{background:#e0f4bd}
+  .actions #changeCourse{background:#ffedb4}
+  .actions #play{flex-basis:100%;font-size:20px}
   .actions button:active{transform:translateY(2px);box-shadow:0 1px var(--ink)}
   .touch{display:none;position:fixed;inset:0;pointer-events:none}
   .touch button,#joy{pointer-events:auto;touch-action:none}
@@ -45,8 +55,15 @@
   #dashTouch{bottom:max(94px,calc(env(safe-area-inset-bottom) + 74px));background:var(--mint)}
   .touch button:active{background:var(--orange)}
   [hidden]{display:none!important}
-  @media(pointer:coarse){.touch{display:block}}
-  @media(max-width:500px){.hud{right:7px;top:7px;gap:4px}.hud div{min-width:49px;padding:6px 7px}.hud bdi{font-size:15px}.speed{min-width:62px!important}#pause{top:7px;left:7px;padding:8px}#notice{font-size:14px;top:18%}}
+  @media(pointer:coarse){
+    .touch{display:block}
+    #superTouch{top:auto;left:auto;right:19px;bottom:max(165px,calc(env(safe-area-inset-bottom) + 146px));z-index:1}
+  }
+  @media(max-width:500px){
+    .hud{right:7px;top:7px;gap:3px}.hud div{min-width:40px;padding:5px 5px}.hud span{font-size:10px}.hud bdi{font-size:13px}
+    .speed{min-width:48px!important}#pause{top:7px;left:7px;padding:7px;font-size:13px}#notice{font-size:14px;top:18%}
+    #zoneName{top:62px;right:7px;font-size:11px}
+  }
   @media(max-height:460px){#overlay{padding:12px}.panel{padding:17px}h1{font-size:40px}.panel p{margin:9px 0}.panel .controls{padding-top:8px}}
 </style>
 </head>
@@ -55,10 +72,13 @@
 <div id="hud" class="game-ui" hidden>
   <div class="hud">
     <div><span>גבישים</span><bdi id="gems" dir="ltr">0 / 36</bdi></div>
-    <div><span>שערים</span><bdi id="gates" dir="ltr">0 / 3</bdi></div>
+    <div><span>שערים</span><bdi id="gates" dir="ltr">0 / 4</bdi></div>
     <div><span>זמן</span><bdi id="time" dir="ltr">0:00</bdi></div>
     <div class="speed"><span>מהירות</span><bdi id="speed" dir="ltr">0</bdi><i class="meter" aria-hidden="true"><i id="boostFill"></i></i></div>
+    <div id="superHud"><span>סופר</span><bdi id="superState">0%</bdi><i class="meter" aria-hidden="true"><i id="superFill"></i></i></div>
   </div>
+  <div id="zoneName">הגבעות הירוקות</div>
+  <button id="superTouch" type="button" aria-keyshortcuts="R" disabled>סופר ⚡</button>
   <button id="pause" aria-label="עצירת המשחק">עצירה</button>
   <div id="notice" role="status" hidden></div>
 </div>
@@ -70,12 +90,15 @@
 <div id="overlay">
   <section class="panel">
     <h1 id="title">מרוץ הרוח</h1>
-    <p id="description">רוצו עם ניצוץ על איים בשמיים. אספו גבישים, עברו בשלושת שערי הרוח ונסו לשפר את הזמן שלכם.</p>
-    <p id="controls" class="controls">חיצים או WASD לזוז · רווח לקפיצה · Shift לדחיפה<br>
-      בשלט: סטיק או חיצים, A לקפיצה, X לדחיפה<br>
+    <p id="description">רוצו עם ניצוץ הקיפוד דרך הגבעות הירוקות וחוף המפלים. אספו גבישים והפעילו את צורת הזהב!</p>
+    <p id="controls" class="controls">חיצים או WASD לזוז · רווח לקפיצה · Shift לדחיפה · R לצורת הזהב<br>
+      בשלט: סטיק או חיצים, A לקפיצה, X לדחיפה, Y לצורת הזהב<br>
       במסך מגע: ג׳ויסטיק וכפתורים</p>
     <div class="actions">
       <button id="play">להתחיל לרוץ</button>
+      <button id="greenCourse" type="button">הגבעות הירוקות</button>
+      <button id="blueCourse" type="button">חוף המפלים</button>
+      <button id="changeCourse" type="button" hidden>מסלול אחר</button>
       <a class="link" href="../index.html">לבחירת משחק</a>
     </div>
   </section>
