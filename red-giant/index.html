@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>עולם הענק האדום</title>
+<title>עולם הענק האדום · רובע הבועות</title>
+<link rel="icon" href="data:,">
 <style>
   :root { --gold:#ffd23f; --ink:#1b1b2f; --panel:rgba(20,24,48,.55); }
   html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:"Segoe UI",Arial,sans-serif;
@@ -87,6 +88,9 @@
   @media (max-width:700px){#grid{grid-template-columns:repeat(4,1fr);gap:6px}.card small{display:none}.card b{font-size:14px}
     .pill{font-size:16px;padding:3px 10px}#mini{width:96px;height:96px}#topBtns{top:112px}}
   @media(max-width:950px){#buddyHelp{top:76px;left:auto;right:12px;width:min(230px,58vw)}}
+  @media(max-width:510px){
+    #buddyHelp{top:108px}
+  }
   @media(max-width:420px){
     #counters{gap:4px}.pill{font-size:14px;padding:2px 6px}#buddyHelp{top:108px}
     #toast,#hint{white-space:normal;width:max-content;max-width:88vw;font-size:18px}
@@ -111,6 +115,8 @@
     <div class="pill" id="pCoin" title="מטבעות הענק האדום">🔴 <bdi dir="ltr"><b id="coinN">0</b>/20</bdi></div>
     <div class="pill" id="pBal" title="בלונים">🎈 <bdi dir="ltr"><b id="balN">0</b>/15</bdi></div>
     <div class="pill" id="pShell" title="צדפים">🐚 <bdi dir="ltr"><b id="shellN">0</b>/12</bdi></div>
+    <div class="pill" id="pPearl" title="פניני רובע הבועות">🫧 <bdi dir="ltr"><b id="pearlN">0</b>/3</bdi></div>
+    <div class="pill" id="pGlass" title="זכוכית ים">💎 <bdi dir="ltr"><b id="glassN">0</b>/18</bdi></div>
   </div>
   <div id="charBox"><div id="charName"></div><div id="charPow"></div><div id="fuelWrap"><div id="fuel"></div></div></div>
   <canvas id="mini" width="150" height="150" aria-label="מפת האי"></canvas>
@@ -139,10 +145,10 @@
 <div id="menu" class="ov">
   <h1>עולם הענק האדום</h1>
   <p style="font-size:clamp(18px,3vw,26px)">לחקור, לאסוף ולבנות — עם הענק האדום והענק הירוק!</p>
-  <p>הענקים איבדו את חלקי הלגו שלהם. מצאו אותם, אספו מטבעות לגו, בלונים, צדפים ו־13 לבני זהב, ובנו דברים חדשים.<br>בובספוג אוסף מטבעות ומראה את הדרך לאוצר. לחצו על ״רמז מבובספוג״ ועקבו אחרי הבועות! 🫧<br>אין אויבים ואי אפשר להיפגע — רק כיף!</p>
+  <p>עקבו אחרי בובספוג לרובע הבועות. חפשו שלוש פנינים במזללה, באחו המדוזות ובלגונה. 🫧<br>התקרבו לאוצרות כדי לאסוף אותם. התקרבו למתקנים והם יפעלו מעצמם.<br>באי מחכים גם הענקים, חלקי הלגו שלהם ו־13 לבני זהב!</p>
   <div class="row"><button class="btn focusable" id="bStart">התחל לשחק</button></div>
-  <p class="keys">מקלדת: WASD/חיצים לזוז • רווח לקפוץ (להחזיק = לטוס) • E או J פעולה • Q/Tab דמות הבאה • C בחירת דמות • גרירת עכבר או Z/X מסובבים מצלמה • H רמז לאוצר</p>
-  <p class="keys">🎮 שלט: הסטיק השמאלי מזיז את הדמות, הימני מסובב את המצלמה • A לקפיצה • X לפעולה • LB/RB להחלפה מהירה • Y לבחירת דמות • כפתור התצוגה לרמז • Start לעצירה</p>
+  <p class="keys">מקלדת: WASD/חיצים לזוז • רווח לקפוץ (להחזיק = לטוס) • E או J פעולה • Q/Tab דמות הבאה • C בחירת דמות • גרירת עכבר או Z/X מסובבים מצלמה • H הפעלה או הפסקה של ההדרכה</p>
+  <p class="keys">🎮 שלט: הסטיק השמאלי מזיז את הדמות, הימני מסובב את המצלמה • A לקפיצה • X לפעולה • LB/RB להחלפה מהירה • Y לבחירת דמות • כפתור התצוגה להדרכה • Start לעצירה</p>
 </div>
 
 <div id="pick" class="ov hidden">
@@ -182,8 +188,11 @@ function lerpAngle(a, b, t) { let d = b - a; while (d > PI) d -= 2 * PI; while (
 
 // ---------------------------------------------------------------- renderer
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const compactDisplay = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compactDisplay ? 1.25 : 1.65));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = !compactDisplay;
+renderer.shadowMap.needsUpdate = true;
 $('game').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#8fd3ff');
@@ -191,7 +200,7 @@ scene.fog = new THREE.Fog('#8fd3ff', 90, 230);
 const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 500);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x7a9a6a, 0.72));
 const sun = new THREE.DirectionalLight(0xffffff, 0.78);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+sun.castShadow = true; sun.shadow.mapSize.setScalar(compactDisplay ? 1024 : 1536);
 Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 160 });
 sun.shadow.bias = -0.0006;
 scene.add(sun); scene.add(sun.target);
@@ -740,6 +749,7 @@ function buildWorld() {
    [20, 32, 90], [-20, 28, -80], [45, 20, 30], [-45, 26, -40], [0, 50, -100]].forEach((p, i) => addSetItem('balloon', 'bal' + i, ...p));
   [[-50, -100], [-65, -80], [-85, -95], [-105, -70], [-58, -40], [-95, -5], [-110, 30], [-70, 45], [-50, 60], [-80, 85], [-100, 105], [-62, 108]].forEach((p, i) => addSetItem('shell', 'shell' + i, p[0], 0, p[1]));
   for (let i = 0; i < 6; i++) clouds.push(cloud(sr(-100, 100), sr(35, 50), sr(-100, 100)));
+  buildHarbor();
   // world stud instances
   const inst = new THREE.InstancedMesh(GEO.stud, new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 70 }), studInst.length);
   const mtx = new THREE.Matrix4(), col = new THREE.Color();
@@ -796,10 +806,273 @@ function countSets() {
   for (const k in SETS) $(SETS[k].hud).textContent = S.setCount[k];
 }
 
+// ---------------------------------------------------------------- harbor treasure hunt
+const harbor = {
+  stops: [], pearls: [], glass: [], scenery: [], liftTime: 0,
+  pearlIds: ['pearlDiner', 'pearlMeadow', 'pearlLagoon'],
+};
+const harborChimes = [
+  { id: 'chimeCoral', x: -79, z: 37, color: '#fa75c1', note: 523 },
+  { id: 'chimeLime', x: -88, z: 38, color: '#9cf67f', note: 659 },
+  { id: 'chimeLilac', x: -98, z: 39, color: '#b49aff', note: 784 },
+];
+const harborRoad = [[-13, 23], [-43, 20], [-54, 34], [-70, 39], [-76, 51], [-76, 64]];
+const lagoon = { x: -76, z: 76, y: 0 };
+const pearlTotal = () => harbor.pearlIds.filter(id => S.pickups.has(id)).length;
+const chimeTotal = () => harborChimes.filter(chime => S.pickups.has(chime.id)).length;
+
+function harborSign(parent, title, x, y, z, width, height, color, rotation = 0) {
+  const texture = canvasTex(512, 144, (g, w, h) => {
+    g.fillStyle = color; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#fff3c4'; g.lineWidth = 14; g.strokeRect(8, 8, w - 16, h - 16);
+    g.fillStyle = '#fff9e7'; g.font = 'bold 70px Arial'; g.textAlign = 'center';
+    g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText(title, w / 2, h / 2, w - 62);
+  });
+  const sign = mesh(GEO.box, [mat(color), mat(color), mat(color), mat(color),
+    new THREE.MeshBasicMaterial({ map: texture }), new THREE.MeshBasicMaterial({ map: texture })],
+    parent, x, y, z, width, height, 0.18);
+  sign.rotation.y = rotation;
+}
+
+function addHarborStop(id, x, z, label, enter) {
+  const ring = mesh(GEO.coin, mat('#ffe182', false, { emissive: 0x815f1a }), world, x, 0.06, z, 4.8, 4.8, 0.8);
+  ring.rotation.x = -PI / 2;
+  ring.castShadow = false;
+  const tile = mesh(GEO.cyl, mat('#319b9b'), world, x, 0.16, z, 2.3, 0.2, 2.3);
+  tile.castShadow = false;
+  const stop = { id, x, y: 0, z, label, enter, tile };
+  harbor.stops.push(stop);
+  return stop;
+}
+
+function harborJelly(x, y, z, color, size) {
+  const jelly = new THREE.Group(); world.add(jelly);
+  jelly.position.set(x, y, z); jelly.scale.setScalar(size);
+  const shell = mat(color, false, { emissive: 0x432050, shininess: 75 });
+  mesh(GEO.sph, shell, jelly, 0, 0, 0, 2.6, 1.35, 2.6);
+  mesh(GEO.stud, shell, jelly, 0, 0.7, 0, 1.75, 0.65, 1.75);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2 * PI / 5;
+    const tail = mesh(GEO.box, mat('#f6c3ef'), jelly, 0.7 * Math.cos(a), -0.8, 0.7 * Math.sin(a), 0.18, 1.1, 0.18);
+    tail.rotation.z = 0.22 * Math.cos(a);
+  }
+  jelly.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  harbor.scenery.push({ m: jelly, x, y, z });
+  return jelly;
+}
+
+function addHarborPickup(id, x, y, z, color, pearl = false) {
+  if (S.pickups.has(id)) return;
+  const geometry = pearl ? GEO.sph : GEO.stud;
+  const pickup = mesh(geometry, mat(color, false, { emissive: 0x285b64, shininess: 150 }), world,
+    x, y, z, pearl ? 1.4 : 1.05, pearl ? 1.4 : 2.5, pearl ? 1.4 : 1.05);
+  pickup.castShadow = false;
+  const item = { id, x, y, z, pickup };
+  (pearl ? harbor.pearls : harbor.glass).push(item);
+}
+
+function buildHarbor() {
+  brick(-29, 0.02, 22, 29, 0.1, 4, '#62c6c8', { solid: false });
+  brick(-46, 0.02, 28, 4, 0.11, 15, '#62c6c8', { solid: false });
+  brick(-59, 0.02, 37, 26, 0.12, 4, '#62c6c8', { solid: false });
+  brick(-76, 0.02, 59, 4, 0.11, 36, '#52bac0', { solid: false });
+  harborSign(world, '← רובע הבועות', -13, 3.1, 24, 7, 1.7, '#186d83');
+  brick(-16, 0, 24, 0.35, 2.75, 0.35, '#876547');
+  brick(-10, 0, 24, 0.35, 2.75, 0.35, '#876547');
+
+  // A brick-built harbor diner with a patio and a tilting service bell.
+  brick(-58, 0, 50, 14, 1.2, 8, '#37b6a8');
+  brick(-58, 1.2, 50, 14, 3.6, 8, '#ffe5ab');
+  for (let i = 0; i < 4; i++) brick(-58, 4.8 + i * 0.6, 50, 15 - i * 2, 0.6, 9 - i * 1.3, '#eb785c');
+  for (let i = 0; i < 6; i++) {
+    brick(-64.5 + i * 2.6, 3.2, 45.5, 2.6, 0.26, 1.8, i % 2 ? '#fff2b8' : '#f78059', { solid: false });
+  }
+  for (const x of [-62.8, -53.2]) {
+    for (const [z, angle] of [[45.94, PI / 2], [54.06, PI / 2]]) {
+      mesh(GEO.cyl, mat('#277587'), world, x, 2.6, z, 1.85, 0.25, 1.85).rotation.x = angle;
+      mesh(GEO.cyl, mat('#90e9f7', false, { emissive: 0x19485f }), world, x, 2.6, z + (z > 50 ? 0.17 : -0.17), 1.43, 0.18, 1.43).rotation.x = angle;
+    }
+  }
+  brick(-58, 0.2, 45.84, 2.2, 2.65, 0.4, '#287a8f', { solid: false });
+  harborSign(world, 'המזללה של קראב', -58, 5.05, 45.4, 10, 1.45, '#c14246');
+  harborSign(world, 'המזללה של קראב', -58, 5.05, 54.6, 10, 1.45, '#c14246');
+  for (const side of [-1, 1]) {
+    const claw = new THREE.Group(); world.add(claw);
+    claw.position.set(-58 + side * 2.5, 8.3, 49); claw.rotation.z = side * -0.38;
+    mesh(GEO.box, mat('#de5948'), claw, 0, -0.9, 0, 0.65, 1.4, 0.7);
+    mesh(GEO.box, mat('#f98862'), claw, 0, 0, 0, 1.8, 0.85, 0.78);
+    mesh(GEO.box, mat('#f98862'), claw, 0.68, 0.68, 0, 0.48, 1.1, 0.78).rotation.z = -0.15;
+    mesh(GEO.box, mat('#de5948'), claw, -0.56, 0.46, 0, 0.55, 0.68, 0.78).rotation.z = 0.38;
+    for (const x of [-0.55, 0.55]) mesh(GEO.stud, mat('#ffa47a'), claw, x, 0, -0.48, 1.25, 0.8, 1.25).rotation.x = PI / 2;
+  }
+  brick(-58, 0.02, 41.6, 13, 0.15, 7.5, '#dfa18a', { solid: false });
+  const bell = mesh(GEO.sph, mat('#ffca5d'), world, -58, 1.3, 40.6, 1.15, 0.85, 1.15);
+  brick(-58, 0, 41.4, 1.8, 0.95, 1.5, '#b7514b');
+  // Animated bell and pearl share the same counter.
+  harbor.scenery.push({ m: bell, x: -58, y: 1.3, z: 40.6, bell: true });
+  addHarborStop('dinerBell', -58, 39.2, 'לצלצל בפעמון 🔔', () => {
+    [784, 1047].forEach((note, i) => setTimeout(() => sfx(note, 0.22, 'sine', 0.08), i * 85));
+    awardHarborPearl('pearlDiner', -58, 1.4, 40.5);
+  });
+  for (const x of [-63.2, -52.8]) {
+    mesh(GEO.cyl, mat('#876547'), world, x, 0.55, 42.1, 0.35, 1.1, 0.35);
+    mesh(GEO.cyl, mat('#c45361'), world, x, 1.17, 42.1, 2.2, 0.2, 2.2);
+    for (const z of [40.4, 43.8]) brick(x, 0, z, 1.8, 0.53, 0.66, '#ffe183');
+  }
+
+  // Jellyfish drift above the meadow. The three chimes make a chord.
+  brick(-89, 0.02, 38, 31, 0.13, 15, '#8d7bc7', { solid: false });
+  harborSign(world, 'אחו המדוזות', -88, 3.2, 32, 7.5, 1.65, '#493993');
+  harborChimes.forEach((chime, i) => {
+    const { id, x, z, color, note } = chime;
+    harborJelly(x, 3.4, z, color, 1.05);
+    harborJelly(x - 3.3, 4.1, z + 5.2, ['#f287df', '#d0a7ff', '#85ebe4'][i], 0.68);
+    const stop = addHarborStop(id, x, z, 'לנגן בפעמון המדוזה 🎵', () => {
+      sfx(note, 0.48, 'sine', 0.12);
+      if (S.pickups.has(id)) return;
+      S.pickups.add(id);
+      stop.tile.material = mat('#f8f0a8');
+      burstSparkle(x, 2, z, 14, ['#f3b6ed', '#fff4b1', '#a7ffee']);
+      if (chimeTotal() === harborChimes.length) awardHarborPearl('pearlMeadow', x, 2.5, z);
+      else { toast(`🎵 ניגנתם ב־${chimeTotal()} מתוך 3 פעמונים!`); saveSoon(); }
+    });
+    if (S.pickups.has(id)) stop.tile.material = mat('#f8f0a8');
+  });
+
+  // The lagoon is a shallow brick mosaic. Its bubble lift works for every hero.
+  brick(lagoon.x, 0.02, lagoon.z, 21, 0.11, 20, '#57d5de', { solid: false });
+  for (const x of [-86, -66]) brick(x, 0, 76, 1.2, 0.42, 20, '#ffd29c');
+  for (const z of [66, 86]) {
+    for (const x of [-83, -69]) brick(x, 0, z, 6, 0.42, 1.15, '#ffd29c');
+  }
+  harborSign(world, 'לגונת הבועות', -81, 3.3, 67, 8.6, 1.8, '#237e9d');
+  for (let i = 0; i < 4; i++) {
+    const hoop = mesh(GEO.hand, mat('#b0f6fc', false, { emissive: 0x317b91 }), world,
+      lagoon.x, 2.3 + i * 1.6, lagoon.z, 22 + i * 1.5, 22 + i * 1.5, 16);
+    hoop.rotation.set(-PI / 2, 0, i); hoop.castShadow = false;
+    harbor.scenery.push({ m: hoop, hoop: true });
+  }
+  addHarborStop('bubbleLift', lagoon.x, lagoon.z, 'לעלות בבועה 🫧', () => {
+    P.pos.x = lagoon.x; P.pos.z = lagoon.z; P.pos.y = 0.7;
+    P.vel.set(0, 25, 0); P.onGround = false; harbor.liftTime = 0.68;
+    sfx(370, 0.5, 'sine', 0.08, 930);
+    burstSparkle(lagoon.x, 1, lagoon.z, 24, ['#d7ffff', '#71e7f8', '#94a5ff']);
+  });
+  addHarborPickup('pearlLagoon', lagoon.x, 8.8, lagoon.z, '#fff4cb', true);
+
+  // Chunky coral fans and kelp frame the paths without blocking players.
+  const reef = [
+    [-51, 33, '#fd8eb0'], [-66, 34, '#ff9e68'], [-74, 32, '#ac9cff'],
+    [-98, 47, '#ffa574'], [-83, 60, '#c596ff'], [-64, 73, '#ff92ba'], [-87, 82, '#a893ff'],
+  ];
+  reef.forEach(([x, z, color], i) => {
+    const rock = new THREE.Group(); world.add(rock); rock.position.set(x, 0, z); rock.rotation.y = i;
+    mesh(GEO.box, mat('#594e78'), rock, 0, 0.29, 0, 2.5, 0.58, 1.5);
+    for (let j = -1; j <= 1; j++) {
+      const height = j === 0 ? 2.2 : 1.45;
+      mesh(GEO.box, mat(color), rock, j * 0.62, 0.5 + height / 2, 0, 0.43, height, 0.5).rotation.z = j * -0.24;
+      mesh(GEO.stud, mat('#ffdfbb'), rock, j * 0.76, 0.55 + height, 0, 0.7, 0.85, 0.7);
+    }
+    rock.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  });
+
+  const glassPath = [[-9, 23], [-18, 22], [-27, 21], [-37, 21], [-46, 27], [-51, 35], [-57, 37], [-64, 37],
+    [-70, 38], [-75, 40], [-83, 41], [-93, 40], [-77, 48], [-77, 56], [-76, 63], [-76, 69], [-72, 79], [-81, 79]];
+  glassPath.forEach(([x, z], i) => addHarborPickup(`seaGlass${i}`, x, 0.75, z,
+    ['#7bffda', '#97dcff', '#fe91d8'][i % 3]));
+  updateHarborHud();
+}
+
+function updateHarborHud() {
+  $('pearlN').textContent = pearlTotal();
+  $('glassN').textContent = 18 - harbor.glass.length;
+}
+
+function awardHarborPearl(id, x, y, z) {
+  if (S.pickups.has(id)) { toast('🐚 כבר מצאתם כאן פנינה!'); return; }
+  S.pickups.add(id);
+  updateHarborHud(); bump('pPearl');
+  burstSparkle(x, y, z, 30, ['#fff7cd', '#9afadf', '#ffa0de']);
+  fanfare();
+  const total = pearlTotal();
+  toast(total === 3 ? '🐚 מצאתם את כל שלוש הפנינים של רובע הבועות!' : `🐚 מצאתם פנינה! ${total} מתוך 3`, 3.5);
+  saveSoon();
+}
+
+function updateHarbor(dt, pc) {
+  harbor.liftTime = Math.max(0, harbor.liftTime - dt);
+  for (const item of harbor.scenery) {
+    if (item.hoop) { item.m.rotation.z += dt * 0.55; continue; }
+    const phase = time * 1.8 + item.x * 0.22;
+    if (item.bell) {
+      item.m.rotation.z = 0.1 * Math.sin(phase * 4) * Math.max(0, 1 - Math.hypot(pc.x - item.x, pc.z - item.z) / 5);
+    } else {
+      item.m.position.y = item.y + Math.sin(phase) * 0.42;
+      item.m.position.x = item.x + Math.cos(phase * 0.7) * 0.65;
+    }
+  }
+  for (const items of [harbor.glass, harbor.pearls]) {
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      it.pickup.rotation.set(0.5, time * 2.3, 0.47);
+      it.pickup.position.y = it.y + Math.sin(time * 3 + it.x) * 0.18;
+      if (pc.distanceTo(it.pickup.position) >= 1.65) continue;
+      world.remove(it.pickup); items.splice(i, 1);
+      if (items === harbor.pearls) awardHarborPearl(it.id, it.x, it.y, it.z);
+      else {
+        S.pickups.add(it.id); updateHarborHud(); bump('pGlass');
+        sfx(1100, 0.15, 'triangle', 0.055, 1550); saveSoon();
+      }
+    }
+  }
+}
+
+function nextHarborTarget() {
+  let stop, label, tip, done, chimeStop = false;
+  if (!S.pickups.has('pearlDiner')) {
+    stop = harbor.stops[0]; label = '🔔 המזללה של קראב';
+    tip = 'התקרבו לפעמון שעל הדלפק. הוא יצלצל מעצמו!';
+    done = () => S.pickups.has('pearlDiner');
+  } else if (!S.pickups.has('pearlMeadow')) {
+    const chime = harborChimes.find(c => !S.pickups.has(c.id));
+    stop = chime && harbor.stops.find(s => s.id === chime.id);
+    label = '🎵 אחו המדוזות'; chimeStop = true;
+    tip = `עברו ליד הפעמון המואר. ${chimeTotal()} מתוך 3 כבר ניגנו.`;
+    done = () => !chime || S.pickups.has(chime.id);
+  } else if (!S.pickups.has('pearlLagoon')) {
+    stop = harbor.stops.find(s => s.id === 'bubbleLift'); label = '🫧 לגונת הבועות';
+    tip = 'התקרבו לעיגול בלגונה. הבועה תעלה אתכם לפנינה!';
+    done = () => S.pickups.has('pearlLagoon');
+  }
+  return stop ? { x: stop.x, y: stop.y, z: stop.z, label, tip, done, chimeStop, harbor: true } : null;
+}
+
+// Choose a clear leg of the marked road so the guide can lead around buildings.
+function harborGuideStep(target) {
+  const clear = (x, z) => {
+    const dx = x - P.pos.x, dz = z - P.pos.z;
+    const samples = Math.ceil(Math.hypot(dx, dz) / 2);
+    for (let i = 1; i < samples; i++) {
+      const px = P.pos.x + dx * i / samples, pz = P.pos.z + dz * i / samples;
+      if (solids.some(s => s.minY < 1.5 && s.maxY > 0.55 && px > s.minX - 0.85
+        && px < s.maxX + 0.85 && pz > s.minZ - 0.85 && pz < s.maxZ + 0.85)) return false;
+    }
+    return true;
+  };
+  if (clear(target.x, target.z)) return target;
+  let best = target, cost = Infinity;
+  for (const [x, z] of harborRoad) {
+    const from = Math.hypot(x - P.pos.x, z - P.pos.z);
+    const total = from + Math.hypot(x - target.x, z - target.z);
+    if (from > 4 && total < cost && clear(x, z)) { best = { x, y: 0, z }; cost = total; }
+  }
+  return best;
+}
+
 // =====================================================================
 //  BUDDY — SpongeBob follows you and helps collect (Patrick if you are SpongeBob)
 // =====================================================================
-const BUD = { m: null, kind: '', pos: new THREE.Vector3(2.5, 0, 33), yaw: PI, walk: 0, say: '', sayT: 0, target: null, cheerT: 0 };
+const BUD = { m: null, kind: '', pos: new THREE.Vector3(2.5, 0, 33), yaw: PI, walk: 0, say: '', sayT: 0, target: null, step: null, stepT: 0, cheerT: 0, guide: true, waitT: 0, best: Infinity, prompted: false };
 const buddyName = () => BUD.kind === 'sponge' ? 'בובספוג' : 'פטריק';
 let budBubble = null;
 const GUIDE_MAT = new THREE.MeshPhongMaterial({ color: 0xcff4ff, transparent: true, opacity: 0.55, shininess: 150, depthWrite: false });
@@ -811,7 +1084,7 @@ function setupBuddy() {
   BUD.m.root.scale.setScalar(0.8); scene.add(BUD.m.root);
   if (!budBubble) { budBubble = new THREE.Mesh(new THREE.SphereGeometry(1.25, 22, 16), new THREE.MeshPhongMaterial({ color: 0xbfefff, transparent: true, opacity: 0.22, shininess: 160, depthWrite: false })); scene.add(budBubble); }
   updateGuideButton();
-  if (started) buddySay(BUD.target ? 'אני אמשיך להראות את הדרך! 🫧' : 'אני כאן! אפשר לבקש ממני רמז.');
+  if (started) buddySay(BUD.guide ? 'אני אמשיך להראות את הדרך! 🫧' : 'אני כאן! אפשר להפעיל את ההדרכה.');
 }
 function buddySay(t, dur = 2.5) { BUD.say = t; BUD.sayT = dur; }
 const guideTrail = Array.from({ length: 5 }, () => {
@@ -832,6 +1105,8 @@ const GOLD_TIPS = {
   g8: 'טפסו לגג הראשון ובנו גשר לגג הבא.',
 };
 function findBuddyTarget() {
+  const next = nextHarborTarget();
+  if (next) return next;
   let best = null;
   // Use height so a balloon far overhead is not treated as a nearby pickup.
   const consider = (ref, label, tip = '', y = ref.y, done = () => ref.dead) => {
@@ -856,11 +1131,15 @@ function findBuddyTarget() {
   return best;
 }
 function updateGuideButton() {
-  $('bGuide').textContent = BUD.target ? 'הפסקת הרמז' : `🫧 רמז מ${buddyName()}`;
-  $('bGuide').setAttribute('aria-pressed', String(!!BUD.target));
+  $('bGuide').textContent = BUD.guide ? 'הפסקת ההדרכה' : `🫧 הדרכה מ${buddyName()}`;
+  $('bGuide').setAttribute('aria-pressed', String(BUD.guide));
 }
 function setBuddyTarget(target) {
   BUD.target = target;
+  BUD.step = target;
+  BUD.stepT = BUD.waitT = 0;
+  BUD.best = Infinity;
+  BUD.prompted = false;
   updateGuideButton();
   $('guideStatus').classList.toggle('hidden', !target);
   $('guideTitle').textContent = target ? target.label : '';
@@ -869,7 +1148,10 @@ function setBuddyTarget(target) {
   miniT = 0;
 }
 function toggleBuddyGuide() {
-  if (BUD.target) { setBuddyTarget(null); buddySay('נמשיך לחקור ביחד!'); return; }
+  BUD.guide = !BUD.guide;
+  saveSoon();
+  if (!BUD.guide) { setBuddyTarget(null); buddySay('נמשיך לחקור ביחד!'); return; }
+  BUD.cheerT = 0;
   const target = findBuddyTarget();
   setBuddyTarget(target);
   buddySay(target ? 'בואו בעקבות הבועות! 🫧' : 'איזה צוות! אספנו את כל האוצרות! 🎉', 3.5);
@@ -878,12 +1160,14 @@ function toggleBuddyGuide() {
 function updateBuddyGuide() {
   const target = BUD.target;
   if (!target) return;
-  const dx = target.x - P.pos.x, dz = target.z - P.pos.z, dy = target.y - P.pos.y - 0.9;
+  const step = BUD.step;
+  const dx = step.x - P.pos.x, dz = step.z - P.pos.z, dy = step.y - P.pos.y - 0.9;
+  const nearby = Math.hypot(target.x - P.pos.x, target.z - P.pos.z) < 13;
   const horizontal = Math.hypot(dx, dz);
   const angle = Math.atan2(dx, -dz) + camYaw;
   $('guideArrow').style.transform = horizontal < 2 ? '' : `rotate(${angle}rad)`;
   $('guideArrow').textContent = horizontal >= 2 || dy > 2 ? '↑' : dy < -2 ? '↓' : '★';
-  const detail = horizontal < 22 && target.tip ? target.tip
+  const detail = nearby && target.tip ? target.tip
     : dy > 3 ? 'האוצר מעליכם!' : dy < -3 ? 'האוצר מתחתיכם!' : 'עקבו אחרי הבועות או הסימון במפה.';
   if ($('guideDetail').textContent !== detail) $('guideDetail').textContent = detail;
 
@@ -904,20 +1188,44 @@ function updateBuddy(dt) {
   BUD.cheerT = Math.max(0, BUD.cheerT - dt);
   BUD.sayT -= dt;
   if (BUD.target && BUD.target.done()) {
+    const wasChime = BUD.target.chimeStop && chimeTotal() < harborChimes.length;
     setBuddyTarget(null);
-    BUD.cheerT = 2.4;
-    buddySay('יש! הצלחנו! אפשר לבקש עוד רמז. 🎉', 3.5);
+    BUD.cheerT = wasChime ? 0.45 : 1.55;
+    buddySay(wasChime ? 'צליל יפה! בואו לפעמון הבא.' : 'יש! הצלחנו! מוכנים לאוצר הבא? 🎉', 2.4);
+  }
+  if (BUD.guide && !BUD.target && BUD.cheerT === 0) {
+    const next = findBuddyTarget();
+    if (next) setBuddyTarget(next);
+    else if (BUD.sayT <= 0) {
+      BUD.guide = false;
+      updateGuideButton();
+      buddySay('איזה צוות! אספנו את כל האוצרות! 🎉', 3.5);
+    }
+  }
+  if (BUD.target) {
+    BUD.stepT -= dt;
+    if (BUD.stepT <= 0) {
+      BUD.step = BUD.target.harbor ? harborGuideStep(BUD.target) : BUD.target;
+      BUD.stepT = 0.24;
+    }
+    const targetDistance = Math.hypot(BUD.target.x - pp.x, BUD.target.y - pp.y, BUD.target.z - pp.z);
+    if (targetDistance < BUD.best - 2) { BUD.best = targetDistance; BUD.waitT = 0; }
+    else BUD.waitT += dt;
+    if (BUD.waitT > 5 && !BUD.prompted && BUD.sayT <= 0) {
+      buddySay(targetDistance < 13 && BUD.target.tip ? BUD.target.tip : 'אני מחכה! עקבו אחרי הבועות. 🫧', 3.5);
+      BUD.prompted = true;
+    }
   }
   // The buddy picks up loose coins and shells when following the player.
   let tgt = null, bd = 1e9, tgtSet = null;
-  if (!BUD.target && BUD.cheerT === 0) {
+  if (BUD.cheerT === 0) {
     for (const it of setItems) {
-      if (it.dead || it.type === 'balloon' || it.g.position.distanceTo(pp) >= 7) continue;
+      if (it.dead || it.type === 'balloon' || it.g.position.distanceTo(pp) >= (BUD.target ? 2 : 7)) continue;
       const d = BUD.pos.distanceTo(it.g.position);
       if (d < bd) { bd = d; tgtSet = it; }
     }
     if (!tgtSet) for (const s of studs) {
-      if (s.dead || s.vel || s.m.position.distanceTo(pp) >= 5) continue;
+      if (s.dead || s.vel || s.m.position.distanceTo(pp) >= (BUD.target ? 2 : 5)) continue;
       const d = BUD.pos.distanceTo(s.m.position);
       if (d < bd) { bd = d; tgt = s; }
     }
@@ -925,8 +1233,14 @@ function updateBuddy(dt) {
   let goal;
   if (tgtSet) goal = new THREE.Vector3(tgtSet.x, tgtSet.y + 0.3, tgtSet.z);
   else if (tgt) goal = tgt.m.position.clone().add(new THREE.Vector3(0, -0.6, 0));
-  else {
-    const side = BUD.target ? 2.8 : 2.2, back = BUD.target ? 0.5 : 2.0;
+  else if (BUD.step) {
+    const dx = BUD.step.x - pp.x, dz = BUD.step.z - pp.z;
+    const distance = Math.hypot(dx, dz);
+    const fraction = distance > 0.01 ? Math.min(0.82, 6 / distance) : 0;
+    goal = new THREE.Vector3(pp.x + dx * fraction, pp.y, pp.z + dz * fraction);
+    if (distance < 3) goal.x += 1.75;
+  } else {
+    const side = 2.2, back = 2;
     goal = new THREE.Vector3(pp.x - Math.sin(P.yaw) * back + Math.cos(P.yaw) * side, pp.y,
       pp.z - Math.cos(P.yaw) * back - Math.sin(P.yaw) * side);
   }
@@ -944,8 +1258,8 @@ function updateBuddy(dt) {
   const sw = moving && !air ? Math.sin(BUD.walk) * 0.7 : 0;
   if (m.legs.length) { m.legs[0].rotation.x = sw; m.legs[1].rotation.x = -sw; }
   if (m.arms.length) { m.arms[0].rotation.x = air ? -2.5 : -sw * 0.8; m.arms[1].rotation.x = air ? -2.5 : sw * 0.8; }
-  if (BUD.target && m.arms.length) {
-    const look = Math.atan2(BUD.target.x - BUD.pos.x, BUD.target.z - BUD.pos.z);
+  if (BUD.step && m.arms.length) {
+    const look = Math.atan2(BUD.step.x - BUD.pos.x, BUD.step.z - BUD.pos.z);
     m.root.rotation.y = lerpAngle(BUD.yaw, look, 0.65);
     m.arms[1].rotation.x = -1.8;
   }
@@ -1207,12 +1521,16 @@ function findInteract() {
   const px = P.pos.x, pz = P.pos.z, py = P.pos.y;
   let best = null, bd = 3.2;
   const near = (x, y, z) => { const d = Math.hypot(x - px, z - pz); return Math.abs(y - py) < 2.5 ? d : 99; };
+  for (const stop of harbor.stops) {
+    const d = near(stop.x, stop.y, stop.z);
+    if (d < bd) { bd = d; best = { kind: 'harbor', o: stop }; }
+  }
   for (const pl of piles) if (!pl.built) { const d = near(pl.x, pl.y, pl.z); if (d < bd) { bd = d; best = { kind: 'pile', o: pl }; } }
   for (const g of gifts) if (!g.opened) { const d = near(g.x, g.y, g.z); if (d < bd) { bd = d; best = { kind: 'gift', o: g }; } }
   for (const s of silvers) if (!s.moved && !s.anim) { const d = near(s.x, s.y, s.z) - Math.max(s.w, s.d) / 2 + 0.5; if (d < bd) { bd = d; best = { kind: 'silver', o: s }; } }
   return best;
 }
-let hintShown = '';
+let hintShown = '', nearbyObject = null, nearbyTime = 0, nearbyActivated = false;
 function setHint(t) { if (t === hintShown) return; hintShown = t; const h = $('hint'); h.textContent = t; h.classList.toggle('show', !!t); }
 const actName = () => padOn ? 'X' : touchMode ? '"פעולה"' : 'E';
 
@@ -1223,7 +1541,8 @@ function updatePlayer(dt) {
   let mx = rx * move.x + fx * move.y, mz = rz * move.x + fz * move.y;
   const len = Math.hypot(mx, mz);
   const spd = c.speed * (P.suitT > 0 ? 1.15 : 1) * (P.flying && c.flyFast ? 1.4 : 1);
-  P.vel.x = mx * spd; P.vel.z = mz * spd;
+  P.vel.x = harbor.liftTime > 0 ? 0 : mx * spd;
+  P.vel.z = harbor.liftTime > 0 ? 0 : mz * spd;
   const moving = len > 0.08;
   if (moving) { P.yaw = lerpAngle(P.yaw, Math.atan2(mx, mz), Math.min(1, dt * 12)); P.walk += dt * spd * 1.3; }
   // gentle auto-camera behind player while walking
@@ -1255,25 +1574,39 @@ function updatePlayer(dt) {
   // interactions
   const it = findInteract();
   let hint = '';
+  const nextObject = it?.o || null;
+  const keepLift = nearbyObject?.id === 'bubbleLift' && harbor.liftTime > 0;
+  if (nextObject !== nearbyObject && !keepLift) {
+    const stayingAtLift = nearbyObject?.id === 'bubbleLift' &&
+      Math.hypot(P.pos.x - nearbyObject.x, P.pos.z - nearbyObject.z) < 3.2;
+    if (!stayingAtLift) { nearbyObject = nextObject; nearbyTime = 0; nearbyActivated = false; }
+  }
   if (it) {
-    if (it.kind === 'pile') {
-      hint = `החזיקו ${actName()} כדי לבנות! 🧱`;
-      if (held.act) {
+    const close = Math.hypot(P.pos.x - it.o.x, P.pos.z - it.o.z) < (it.kind === 'silver' ? 3.2 : 2.25);
+    nearbyTime = close && it.o === nearbyObject ? nearbyTime + dt : 0;
+    const auto = nearbyTime >= 0.25 && !nearbyActivated;
+    const activate = pressed('act') || auto;
+    if (it.kind === 'harbor') {
+      hint = `התקרבו כדי ${it.o.label}`;
+      if (activate) { nearbyActivated = true; it.o.enter(); }
+    } else if (it.kind === 'pile') {
+      hint = 'הישארו ליד הלבנים כדי לבנות 🧱';
+      if ((nearbyTime >= 0.25 && !nearbyActivated) || held.act) {
         it.o.progress += dt / 1.2; if (Math.random() < dt * 14) sfx(500 + it.o.progress * 600, 0.05, 'square', 0.03);
         if (it.o.progress >= 1) { buildPileNow(it.o, false); S.built.add(it.o.id); fanfare(); burstSparkle(it.o.x, it.o.y + 1, it.o.z, 40); toast('בנית משהו חדש! 🎉'); saveSoon(); }
       }
     } else if (it.kind === 'gift') {
-      hint = `לחצו ${actName()} כדי לפתוח את המתנה 🎁`;
-      if (pressed('act')) openGift(it.o);
+      hint = 'התקרבו כדי לפתוח את המתנה 🎁';
+      if (activate) openGift(it.o);
     } else if (it.kind === 'silver') {
-      if (c.strong || (c.id === 'mk34')) { hint = `לחצו ${actName()} כדי להזיז את הבלוק 💪`; if (pressed('act')) pushSilver(it.o); }
+      if (c.strong || (c.id === 'mk34')) { hint = 'התקרבו כדי להזיז את הבלוק 💪'; if (activate) pushSilver(it.o); }
       else hint = 'בלוק כסוף כבד! רק דמות חזקה 💪 יכולה להזיז אותו (הלק באסטר, פטריק, מארק 34)';
     }
   } else if (c.suit && pressed('act')) suitUp(P.suitT <= 0);
   else if (c.suit && P.suitT <= 0) hint = '';
   // build progress UI
   const pile = it && it.kind === 'pile' ? it.o : null;
-  piles.forEach(pl => { if (pl !== pile || !held.act) pl.progress = Math.max(0, pl.progress - dt * 0.8); });
+  piles.forEach(pl => { if (pl !== pile || (!held.act && nearbyTime < 0.25)) pl.progress = Math.max(0, pl.progress - dt * 0.8); });
   $('prog').classList.toggle('show', !!(pile && pile.progress > 0));
   if (pile) $('progIn').style.width = (pile.progress * 100) + '%';
   // hints near tall places
@@ -1296,6 +1629,7 @@ function updatePlayer(dt) {
 
 function updateWorld(dt) {
   const pc = new THREE.Vector3(P.pos.x, P.pos.y + P.h * 0.5, P.pos.z);
+  updateHarbor(dt, pc);
   const magR = P.c.magnet || 1.6;
   for (const s of studs) {
     if (s.dead) continue;
@@ -1400,7 +1734,11 @@ function updateBubble() {
   b.style.top = clamp((1 - v.y) / 2 * innerHeight, 170, innerHeight - 40) + 'px';
 }
 
+const shoreColor = new THREE.Color('#79d7e8'), islandSky = new THREE.Color('#8fd3ff');
 function updateCamera(dt) {
+  const coastal = clamp((-P.pos.x - 23) / 37, 0, 1);
+  scene.background.copy(islandSky).lerp(shoreColor, coastal);
+  scene.fog.color.copy(scene.background);
   if (Math.abs(camInput) > 0.01) { camYaw += camInput * dt * 2.2; lastCamInput = time; }
   if (Math.abs(camPitchInput) > 0.01) { camPitch = clamp(camPitch + camPitchInput * dt * 1.4, 0.08, 1.15); lastCamInput = time; }
   const tgt = new THREE.Vector3(P.pos.x, P.pos.y + P.h * 0.75, P.pos.z);
@@ -1420,6 +1758,11 @@ function drawMini() {
   if (!miniBg) {
     miniBg = document.createElement('canvas'); miniBg.width = miniBg.height = 150; const g = miniBg.getContext('2d');
     g.fillStyle = '#5cb85c'; g.fillRect(0, 0, 150, 150); g.fillStyle = '#ecd69a'; g.fillRect(0, 0, X(-45), 150); g.fillStyle = '#9aa1ab'; g.fillRect(X(45), 0, 150, 150);
+    g.strokeStyle = '#4bb8bc'; g.lineWidth = 3.4; g.lineJoin = 'round'; g.beginPath();
+    harborRoad.forEach(([x, z], i) => {
+      if (i === 0) g.moveTo(X(x), Z(z)); else g.lineTo(X(x), Z(z));
+    });
+    g.lineTo(X(lagoon.x), Z(lagoon.z)); g.stroke();
     g.fillStyle = 'rgba(40,40,60,0.55)';
     for (const so of solids) if (so.maxY > 2.5 && (so.maxX - so.minX) * (so.maxZ - so.minZ) > 4) g.fillRect(X(so.minX), Z(so.minZ), Math.max(1.5, (so.maxX - so.minX) * s), Math.max(1.5, (so.maxZ - so.minZ) * s));
   }
@@ -1428,6 +1771,7 @@ function drawMini() {
   for (const p of pieces) if (!p.dead) dot(p.x, p.z, p.color === 'red' ? '#ff3b30' : '#2ecc40', 2.6);
   for (const o of golds) if (!o.dead && !o.hidden) { mctx.fillStyle = Math.floor(time * 3) % 2 ? '#ffd23f' : '#fff3bf'; mctx.fillRect(X(o.x) - 3, Z(o.z) - 3, 6, 6); }
   for (const it of setItems) if (!it.dead) dot(it.x, it.z, it.type === 'coin' ? '#ff2d2d' : it.type === 'balloon' ? '#ff9ff3' : '#ffb3c6', 1.6);
+  for (const stop of harbor.stops) dot(stop.x, stop.z, '#58e0e5', 2.2);
   if (BUD.m) dot(BUD.pos.x, BUD.pos.z, BUD.kind === 'sponge' ? '#f7e64a' : '#ff92c2', 3);
   if (BUD.target) {
     const { x, z } = BUD.target;
@@ -1449,6 +1793,7 @@ function load() {
     S.studs = d.studs || 0; S.gold = new Set(d.gold || []); S.redFound = d.redFound || 0; S.greenFound = d.greenFound || 0;
     S.redGiven = d.redGiven || 0; S.greenGiven = d.greenGiven || 0;
     S.opened = new Set(d.opened || []); S.built = new Set(d.built || []); S.pushed = new Set(d.pushed || []); S.pickups = new Set(d.pickups || []); S.coinsGiven = !!d.coinsGiven;
+    if (typeof d.guide === 'boolean') BUD.guide = d.guide;
     if (typeof d.ci === 'number') P.ci = d.ci;
   } catch (e) { }
 }
@@ -1458,7 +1803,7 @@ function saveSoon() {
   saveTimer = setTimeout(() => {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({ studs: S.studs, gold: [...S.gold], redFound: S.redFound, greenFound: S.greenFound, redGiven: S.redGiven, greenGiven: S.greenGiven,
-        opened: [...S.opened], built: [...S.built], pushed: [...S.pushed], pickups: [...S.pickups], ci: P.ci, coinsGiven: S.coinsGiven }));
+        opened: [...S.opened], built: [...S.built], pushed: [...S.pushed], pickups: [...S.pickups], ci: P.ci, guide: BUD.guide, coinsGiven: S.coinsGiven }));
     } catch (e) { }
   }, 400);
 }
@@ -1491,8 +1836,9 @@ function openPick() { pickSel = P.ci; show('pick'); setFocus(pickSel); }
 function startPlay() {
   if (!started || pickSel !== P.ci || !P.m) setCharacter(pickSel, started);
   if (!started) {
-    started = true; toast('מצאו את חלקי הענקים ו־13 לבני זהב! ⭐', 4);
-    buddySay(`היי! אני ${buddyName()}. כשתרצו, בקשו ממני רמז לאוצר! 🫧`, 4);
+    started = true;
+    if (BUD.guide) setBuddyTarget(findBuddyTarget());
+    buddySay(BUD.guide ? 'בואו איתי! אני אראה לכם את הדרך לאוצר הבא. 🫧' : 'אפשר להפעיל את ההדרכה בכל רגע.', 4);
   }
   show('play'); saveSoon();
 }
@@ -1501,7 +1847,7 @@ function onKey(code) {
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'Tab'].includes(code)) keyUsed = true;
   if (code === 'KeyM') { muted = !muted; $('bMute').textContent = muted ? 'צליל: כבוי' : 'צליל: פועל'; }
   if (state === 'play') {
-    if (code === 'Escape' || code === 'KeyP') { $('pauseStats').innerHTML = `⭐ לבני זהב: ${S.gold.size}/13<br>🔴 ${S.setCount.coin}/20 • 🎈 ${S.setCount.balloon}/15 • 🐚 ${S.setCount.shell}/12<br>מטבעות: ${S.studs.toLocaleString('he-IL')}<br>חלקים אדומים: ${S.redGiven}/5 • ירוקים: ${S.greenGiven}/5`; show('pause'); }
+    if (code === 'Escape' || code === 'KeyP') { $('pauseStats').innerHTML = `⭐ לבני זהב: ${S.gold.size}/13<br>🔴 ${S.setCount.coin}/20 • 🎈 ${S.setCount.balloon}/15 • 🐚 ${S.setCount.shell}/12<br>🫧 פניני הרובע: ${pearlTotal()}/3 • 💎 זכוכית ים: ${$('glassN').textContent}/18<br>מטבעות: ${S.studs.toLocaleString('he-IL')}<br>חלקים אדומים: ${S.redGiven}/5 • ירוקים: ${S.greenGiven}/5`; show('pause'); }
     if (code === 'KeyC') openPick();
     if (code === 'KeyH') toggleBuddyGuide();
     return;
@@ -1559,7 +1905,7 @@ $('studN').textContent = S.studs.toLocaleString('he-IL'); $('goldN').textContent
 pickSel = P.ci;
 try { makePortraits(); } catch (e) { console.warn(e); }
 
-let last = performance.now();
+let last = performance.now(), nextShadow = 0;
 function frame(now) {
   const dt = Math.min(1 / 30, (now - last) / 1000); last = now; time += dt;
   readInput();
@@ -1575,6 +1921,10 @@ function frame(now) {
     for (const gi of giants) { gi.t += dt; gi.m.arms[1].rotation.x = -2.6 + Math.sin(gi.t * 5) * 0.4; }
   }
   updateBubble(); updateBuddyBubble();
+  if (compactDisplay && now >= nextShadow) {
+    renderer.shadowMap.needsUpdate = true;
+    nextShadow = now + 65;
+  }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
