@@ -22,6 +22,9 @@
     display:inline-block;box-shadow:0 0 0 2px #0005}
   #charBox{position:absolute;bottom:12px;right:12px;background:var(--panel);border-radius:14px;padding:8px 14px;min-width:170px;
     border:2px solid rgba(255,255,255,.4)}
+  #bArmor{pointer-events:auto;margin-top:5px;min-height:33px;padding:4px 9px;border:1px solid #f6d081;
+    border-radius:8px;background:#59313e;color:#fff2d0;font:bold 14px Arial,sans-serif;cursor:pointer;white-space:nowrap}
+  #bArmor:disabled{opacity:.85;cursor:default}
   #charName{font-size:20px;font-weight:800}
   #charPow{font-size:14px;opacity:.9;margin-top:2px}
   #fuelWrap{display:none;height:8px;background:#0006;border-radius:5px;margin-top:6px;overflow:hidden}
@@ -115,8 +118,9 @@
     #tAct{right:86px;bottom:56px;width:54px;height:54px}
     #tNext{right:14px;bottom:130px;width:54px;height:54px}
   }
-  @media(pointer:coarse){#charBox{bottom:12px;min-width:0;padding:3px 8px}#charName{font-size:15px}#charPow{font-size:12px}}
+  @media(pointer:coarse){#bArmor{position:absolute;right:0;bottom:calc(100% + 150px)}#charBox{bottom:12px;min-width:0;padding:3px 8px}#charName{font-size:15px}#charPow{font-size:12px}}
   @media(pointer:coarse) and (orientation:landscape) and (max-height:450px){
+    #bArmor{bottom:calc(100% + 82px)}
     #tJump{right:18px;bottom:46px;width:58px;height:58px}#tAct{right:86px;bottom:46px;width:53px;height:53px}
     #tNext{right:149px;bottom:46px;width:53px;height:53px}#joy{bottom:14px;width:108px;height:108px}#knob{left:24px;top:24px}
   }
@@ -137,7 +141,7 @@
     <div class="pill" id="pPearl" title="פניני רובע הבועות">🫧 <bdi dir="ltr"><b id="pearlN">0</b>/3</bdi></div>
     <div class="pill" id="pGlass" title="זכוכית ים">💎 <bdi dir="ltr"><b id="glassN">0</b>/18</bdi></div>
   </div>
-  <div id="charBox"><div id="charName"></div><div id="charPow"></div><div id="fuelWrap"><div id="fuel"></div></div></div>
+  <div id="charBox"><div id="charName"></div><div id="charPow"></div><button id="bArmor" class="hidden" type="button">להרכיב איירון מן</button><div id="fuelWrap"><div id="fuel"></div></div></div>
   <canvas id="mini" width="150" height="150" aria-label="מפת האי"></canvas>
   <div id="buddyHelp">
     <div id="buddyButtons">
@@ -664,7 +668,7 @@ let tonyFace;
 const CHARS = [
   { id: 'sponge', name: 'בובספוג', speed: 9, jump: 13, dbl: true, float: true, pow: '⏫ קפיצה כפולה • 🫧 ריחוף', build: buildSponge },
   { id: 'krabs', name: 'מר קראב', speed: 8.5, jump: 12.5, magnet: 3.2, pow: '🧲 מושך מטבעות מרחוק', build: buildKrabs },
-  { id: 'tony', name: 'טוני סטארק', speed: 10.5, jump: 13, suit: true, pow: '⚡ הכי מהיר • פעולה = חליפה וטיסה', build: () => minifig({ legs: '#34507f', feet: '#222', hips: '#2b2b2b', torso: '#1c1c1c', arms: '#1c1c1c', hands: '#f0c08a', headColor: '#f0c08a', face: tonyFace ||= FACES.tony(), motion: 'runner', hair: '#3b2412', reactor: true }) },
+  { id: 'tony', name: 'טוני סטארק', speed: 10.5, jump: 13, suit: true, pow: '⚡ פעולה מחליפה בין צורות השריון', build: () => minifig({ legs: '#34507f', feet: '#222', hips: '#2b2b2b', torso: '#1c1c1c', arms: '#1c1c1c', hands: '#f0c08a', headColor: '#f0c08a', face: tonyFace ||= FACES.tony(), motion: 'runner', hair: '#3b2412', reactor: true }) },
   { id: 'mk7', name: 'מארק 7', speed: 9, jump: 13, fly: true, pow: '✈️ טס בלי הגבלה', build: iron({ legs: '#c4161c', feet: '#e8b923', hips: '#e8b923', torso: '#c4161c', arms: '#c4161c', hands: '#e8b923', headColor: '#c4161c', gold: '#e8b923', pods: '#e8b923' }) },
   { id: 'hulk', name: 'הלק באסטר', speed: 8, jump: 12.5, strong: true, fly: true, flyHigh: true, pow: '🚀 טס הכי גבוה • 💪 חזק', build: buildHulkbuster },
   { id: 'mk34', name: 'מארק 34', speed: 8.5, jump: 13, fly: true, strong: true, pow: '✈️ טס בלי הגבלה • 💪 חזק', build: iron({ motion: 'worker', armScale: [1, 1.7], legs: '#a8141c', feet: '#a8b0b8', hips: '#a8b0b8', torso: '#a8141c', arms: '#a8b0b8', hands: '#c3c9cf', headColor: '#a8141c', gold: '#b8c0c8' }) },
@@ -787,14 +791,67 @@ function groundPatch(x0, x1, z0, z1, color) {
 
 // ---------------------------------------------------------------- collectibles & interactives
 const studs = [], golds = [], pieces = [], gifts = [], piles = [], tramps = [], silvers = [], flowers = [], giants = [], fx = [];
+const pickupGlowTexture = canvasTex(96,96,(g,w,h)=>{
+  const glow = g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
+  glow.addColorStop(0,'rgba(255,255,255,.96)');
+  glow.addColorStop(0.30,'rgba(255,255,255,.47)');
+  glow.addColorStop(0.62,'rgba(255,255,255,.12)');
+  glow.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=glow; g.fillRect(0,0,w,h);
+});
+const pickupGlowMaterials = new Map();
+function pickupGlow(parent,color,y,size) {
+  if (!pickupGlowMaterials.has(color)) pickupGlowMaterials.set(color,new THREE.SpriteMaterial({
+    color,map:pickupGlowTexture,opacity:0.84,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,
+  }));
+  const halo = new THREE.Sprite(pickupGlowMaterials.get(color));
+  halo.position.y=y; halo.scale.set(size,size,1); halo.userData.size=size;
+  parent.add(halo);
+  return halo;
+}
+function pulsePickup(halo,phase) {
+  const size=halo.userData.size*(1+Math.sin(phase)*0.16);
+  halo.scale.set(size,size,1);
+}
+
+// Segment versus AABB: magnet pickup should never pull through a wall or floor.
+function clearPickupPath(from,x,y,z) {
+  for (const box of solids) {
+    let lo=0.015, hi=0.984;
+    const dx=x-from.x, dy=y-from.y, dz=z-from.z;
+    if (Math.abs(dx)<0.0001) { if (from.x<=box.minX || from.x>=box.maxX) continue; }
+    else {
+      const a=(box.minX-from.x)/dx, b=(box.maxX-from.x)/dx;
+      lo=Math.max(lo,Math.min(a,b)); hi=Math.min(hi,Math.max(a,b));
+      if (lo>=hi) continue;
+    }
+    if (Math.abs(dy)<0.0001) { if (from.y<=box.minY || from.y>=box.maxY) continue; }
+    else {
+      const a=(box.minY-from.y)/dy, b=(box.maxY-from.y)/dy;
+      lo=Math.max(lo,Math.min(a,b)); hi=Math.min(hi,Math.max(a,b));
+      if (lo>=hi) continue;
+    }
+    if (Math.abs(dz)<0.0001) { if (from.z<=box.minZ || from.z>=box.maxZ) continue; }
+    else {
+      const a=(box.minZ-from.z)/dz, b=(box.maxZ-from.z)/dz;
+      lo=Math.max(lo,Math.min(a,b)); hi=Math.min(hi,Math.max(a,b));
+      if (lo>=hi) continue;
+    }
+    return false;
+  }
+  return true;
+}
+function inPickupRange(from,x,y,z,radius,height=2.05) {
+  return Math.abs(from.y-y)<height && Math.hypot(from.x-x,from.z-z)<radius && clearPickupPath(from,x,y,z);
+}
 const STUD_MAT = {
-  10: mat('#d9dce4', false, { shininess: 120, specular: 0xffffff }),
-  100: mat('#ffcc33', false, { shininess: 120, specular: 0xffffff, emissive: 0x332200 }),
-  1000: mat('#3d8bff', false, { shininess: 120, specular: 0xffffff, emissive: 0x001844 }),
+  10: mat('#edf3ff', false, { emissive:0x35415a, shininess: 120, specular: 0xffffff }),
+  100: mat('#ffcc33', false, { shininess: 120, specular: 0xffffff, emissive: 0x75500a }),
+  1000: mat('#3d8bff', false, { shininess: 120, specular: 0xffffff, emissive: 0x15558f }),
 };
 function addStud(x, y, z, value = 10, vel = null, id = null) {
   if (id && S.pickups.has(id)) return;
-  const m = new THREE.Mesh(GEO.coin, STUD_MAT[value]); m.position.set(x, y, z); m.castShadow = true; world.add(m);
+  const m = new THREE.Mesh(GEO.coin, STUD_MAT[value]); m.position.set(x, y, z); m.scale.setScalar(1.19); m.castShadow = true; world.add(m);
   studs.push({ m, value, vel, baseY: y, id, t: Math.random() * 6, age: 0 });
 }
 function studRow(x0, z0, x1, z1, n, y = 0.7, val) {
@@ -805,29 +862,30 @@ function randomStudValue() { const r = Math.random(); return r < 0.03 ? 1000 : r
 
 function makeGoldMesh() {
   const g = new THREE.Group();
-  const gm = mat('#ffcf33', false, { emissive: 0x6b4b00, shininess: 140, specular: 0xffffff });
+  const gm = mat('#ffcf33', false, { emissive: 0xb17b0d, shininess: 140, specular: 0xffffff });
   mesh(GEO.box, gm, g, 0, 0, 0, 1.3, 0.55, 0.65);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) mesh(GEO.stud, gm, g, -0.48 + i * 0.32, 0.33, -0.16 + j * 0.32, 0.45, 0.6, 0.45);
   return g;
 }
 function addGold(id, x, y, z, hidden) {
   if (S.gold.has(id)) return null;
-  const m = makeGoldMesh(); m.position.set(x, y + 0.9, z); world.add(m);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 40, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.18, depthWrite: false }));
+  const m = makeGoldMesh(); m.scale.setScalar(1.26); const glow=pickupGlow(m,'#ffd04b',0.15,3.7); m.position.set(x, y + 0.9, z); world.add(m);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.38, 40, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.18, depthWrite: false }));
   beam.position.set(x, y + 20, z); world.add(beam);
-  const o = { id, m, beam, x, y: y + 0.9, z, hidden: !!hidden };
+  const o = { id, m, beam, glow, x, y: y + 0.9, z, hidden: !!hidden };
   m.visible = beam.visible = !hidden; golds.push(o); return o;
 }
 function addPiece(id, color, x, y, z) {
   if (S.pickups.has(id)) return;
   const g = new THREE.Group(); const c = color === 'red' ? '#ff3b30' : '#34c759';
-  const pm = mat(c, false, { emissive: color === 'red' ? 0x440000 : 0x003300, shininess: 120 });
+  const pm = mat(c, false, { emissive: color === 'red' ? 0x87221d : 0x006731, shininess: 120 });
   mesh(GEO.box, pm, g, 0, 0, 0, 0.9, 0.55, 0.9);
   for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) mesh(GEO.stud, pm, g, -0.22 + i * 0.44, 0.33, -0.22 + j * 0.44, 0.6, 0.6, 0.6);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.06, 8, 30), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.6 }));
   ring.rotation.x = PI / 2; ring.position.y = -0.6; g.add(ring);
-  g.position.set(x, y + 1, z); world.add(g);
-  pieces.push({ id, color, m: g, x, y: y + 1, z, t: Math.random() * 6 });
+  const glow=pickupGlow(g,color==='red'?'#ff694c':'#79ffa6',0.15,2.8);
+  g.scale.setScalar(1.19); g.position.set(x, y + 1, z); world.add(g);
+  pieces.push({ id, color, m: g, glow, x, y: y + 1, z, t: Math.random() * 6 });
 }
 function addGift(id, x, y, z, color, contents) {
   const g = new THREE.Group(); g.position.set(x, y, z); world.add(g);
@@ -1023,10 +1081,7 @@ function buildWorld() {
   makeGiant({ name: 'הענק הירוק', color: 'green', main: '#43a047', dark: '#2e7d32', light: '#c8e6c9', x: 80, z: 0, yaw: -PI / 2, buildOff: [6, 9], gold: 'gGreen' });
   const blds = [[60, -30, 8, 8, 10, '#adb5bd'], [74, -34, 8, 8, 14, '#74c0fc'], [100, -24, 10, 8, 8, '#ffd8a8'], [102, 30, 10, 10, 12, '#e9ecef'], [64, 30, 8, 8, 8, '#ced4da'], [88, 40, 8, 8, 8, '#ced4da'], [60, 70, 10, 10, 6, '#ffc9c9'], [100, 75, 10, 10, 16, '#b2f2bb'], [62, -70, 8, 8, 9, '#d0bfff']];
   blds.forEach(b => brick(b[0], 0, b[1], b[2], b[4], b[3], b[5], { windows: true }));
-  // stark-style tower -> gold 7 (fliers)
-  brick(92, 0, -70, 8, 30, 8, '#dee2e6', { windows: true }); brick(92, 30, -70, 9, 0.8, 9, '#495057');
-  addGold('g7', 92, 30.8, -70);
-  for (let i = 0; i < 8; i++) addStud(92, 4 + i * 3.4, -65.4, 10, null, 'tw' + i);
+  buildAvengersTower();
   // stairs onto roof A (64,30 h8) and build-pile bridge to roof B (88,40 h8) -> gold 8
   for (let i = 0; i < 15; i++) brick(68.4, 0, 12.5 + i, 1.8, 8 / 15 * (i + 1), 1, i % 2 ? '#ffa94d' : '#ffc078');
   addPile('pBridge', 66, 8, 32, [[76, 7.6, 35, 16, 0.4, 12, '#ff6b6b']], null);
@@ -1093,12 +1148,12 @@ function addSetItem(type, id, x, y, z) {
   if (S.pickups.has(id)) return;
   const g = new THREE.Group(); g.position.set(x, y, z); world.add(g);
   if (type === 'coin') {
-    const cm = mat('#ff2d2d', false, { emissive: 0x550000, shininess: 140, specular: 0xffffff });
+    const cm = mat('#ff2d2d', false, { emissive: 0x972220, shininess: 140, specular: 0xffffff });
     const c = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.14, 24), cm); c.rotation.x = PI / 2; c.position.y = 1.1; c.castShadow = true; g.add(c);
     mesh(GEO.stud, mat('#ffd23f', false, { emissive: 0x443300 }), c, 0, 0.08, 0, 0.9, 0.4, 0.9);
   } else if (type === 'balloon') {
     const col = BAL_COLS[setItems.length % BAL_COLS.length];
-    mesh(GEO.sph, mat(col, false, { shininess: 150, specular: 0xffffff }), g, 0, 1.2, 0, 1.6, 2.0, 1.6);
+    mesh(GEO.sph, mat(col, false, { emissive: new THREE.Color(col).multiplyScalar(0.19), shininess: 150, specular: 0xffffff }), g, 0, 1.2, 0, 1.6, 2.0, 1.6);
     mesh(GEO.stud, mat(col), g, 0, 2.25, 0, 0.8, 0.8, 0.8);
     mesh(GEO.cyl, mat('#ffffff'), g, 0, -0.4, 0, 0.03, 1.6, 0.03);
   } else {
@@ -1106,7 +1161,10 @@ function addSetItem(type, id, x, y, z) {
     sh.scale.set(1, 0.5, 1); sh.position.y = 0.05; sh.castShadow = true; g.add(sh);
     for (let k = -2; k <= 2; k++) { const r = mesh(GEO.box, mat('#ff8fab'), g, k * 0.2, 0.2, 0, 0.06, 0.08, 1.0); r.rotation.y = k * 0.3; }
   }
-  setItems.push({ type, id, g, x, y, z, t: Math.random() * 6 });
+  const glowColor = type==='balloon' ? '#fff2c2' : type==='shell' ? '#ffb2de' : '#ff754f';
+  const glow = pickupGlow(g,glowColor,type==='shell'?0.42:1.16,type==='balloon'?3.3:2.65);
+  g.scale.setScalar(type==='shell'?1.32:1.15);
+  setItems.push({ type, id, g, glow, x, y, z, t: Math.random() * 6 });
 }
 function collectSet(it, byBuddy) {
   S.pickups.add(it.id); world.remove(it.g); it.dead = true;
@@ -1156,13 +1214,13 @@ function harborSign(parent, title, x, y, z, width, height, color, rotation = 0) 
   return sign;
 }
 
-function addHarborStop(id, x, z, label, enter) {
-  const ring = mesh(GEO.coin, mat('#ffe182', false, { emissive: 0x815f1a }), world, x, 0.06, z, 4.8, 4.8, 0.8);
+function addHarborStop(id, x, z, label, enter, y = 0) {
+  const ring = mesh(GEO.coin, mat('#ffe182', false, { emissive: 0x815f1a }), world, x, y + 0.06, z, 4.8, 4.8, 0.8);
   ring.rotation.x = -PI / 2;
   ring.castShadow = false;
-  const tile = mesh(GEO.cyl, mat('#319b9b'), world, x, 0.16, z, 2.3, 0.2, 2.3);
+  const tile = mesh(GEO.cyl, mat('#319b9b'), world, x, y + 0.16, z, 2.3, 0.2, 2.3);
   tile.castShadow = false;
-  const stop = { id, x, y: 0, z, label, enter, tile };
+  const stop = { id, x, y, z, label, enter, tile };
   harbor.stops.push(stop);
   return stop;
 }
@@ -1186,11 +1244,131 @@ function harborJelly(x, y, z, color, size) {
 function addHarborPickup(id, x, y, z, color, pearl = false) {
   if (S.pickups.has(id)) return;
   const geometry = pearl ? GEO.sph : GEO.stud;
-  const pickup = mesh(geometry, mat(color, false, { emissive: 0x285b64, shininess: 150 }), world,
-    x, y, z, pearl ? 1.4 : 1.05, pearl ? 1.4 : 2.5, pearl ? 1.4 : 1.05);
-  pickup.castShadow = false;
-  const item = { id, x, y, z, pickup };
+  const pickup = new THREE.Group(); pickup.position.set(x,y,z); world.add(pickup);
+  const core = mesh(geometry,mat(color,false,{emissive:0x397a82,shininess:150}),pickup,
+    0,0,0,pearl?1.5:1.25,pearl?1.5:2.7,pearl?1.5:1.25);
+  core.castShadow=false;
+  const glow = pickupGlow(pickup,color,0,pearl?3.2:2.6);
+  const item = { id, x, y, z, pickup, glow };
   (pearl ? harbor.pearls : harbor.glass).push(item);
+}
+
+// The tower's two rooms and the roof are connected by clearly marked lift pads.
+const TOWER = { x: 92, z: -70, lab: 10.6, roof: 30.8, rooms: [], layers: [], rotor: null };
+function buildAvengersTower() {
+  const {x,z,lab,roof} = TOWER;
+  const navy = '#263555', steel = '#a6b8d1', blue = '#426eaa', white = '#e5efff';
+  const lit = mat('#7df3ff', false, { emissive: 0x28abc3, shininess: 95 });
+  const floor = (y) => brick(x,y-0.55,z,14,0.55,14,navy,{studs:false});
+  const lower = [], middle = [], crown = [];
+  const shell = (list,y,h,entrance) => {
+    for (const side of [-1,1]) {
+      list.push(brick(x+side*6.72,y,z,0.56,h,14,blue,{windows:true}));
+    }
+    list.push(brick(x,y,z-6.72,14,h,0.56,navy,{windows:true}));
+    if (entrance) {
+      for (const side of [-1,1]) list.push(brick(x+side*4.92,y,z+6.72,4.16,h,0.56,blue,{windows:true}));
+      list.push(brick(x,y+4.8,z+6.72,5.68,h-4.8,0.56,navy));
+    } else list.push(brick(x,y,z+6.72,14,h,0.56,blue,{windows:true}));
+    for (const dx of [-6.4,6.4]) {
+      list.push(mesh(GEO.box,lit,world,x+dx,y+h*0.5,z+7.05,0.14,h,0.14));
+      list.push(mesh(GEO.box,mat(steel),world,x+dx,y+h*0.5,z-7.04,0.43,h,0.12));
+    }
+  };
+  shell(lower,0,lab-0.55,true);
+  middle.push(floor(lab));
+  shell(middle,lab,8.7,false);
+  crown.push(brick(x,19.3,z,13.6,roof-19.3-0.55,13.6,navy,{windows:true}));
+  crown.push(floor(roof));
+  crown.push(harborSign(world,'מגדל הנוקמים',x,26.6,z+7.03,12.4,2.5,'#232c5d'));
+  for (const dx of [-5.4,5.4]) {
+    crown.push(brick(x+dx,roof,z-4.7,1.25,2.1,1.25,steel));
+    crown.push(mesh(GEO.cyl,lit,world,x+dx,roof+2.5,z-4.7,0.57,0.73,0.57));
+  }
+  crown.push(brick(x,roof+0.015,z,5.9,0.06,6.8,'#43769d',{solid:false}));
+  for (let n=0;n<5;n++) for (const side of [-1,1]) {
+    crown.push(mesh(GEO.box,lit,world,x+side*3.09,roof+0.105,z+(n-2)*1.38,0.20,0.07,0.56));
+  }
+  lower.push(harborSign(world,'מגדל הנוקמים',x,5.41,z+7.07,8.1,1.48,'#253466'));
+  brick(x,0.01,z+2,5,0.06,12,'#88acc4',{solid:false});
+  for (const side of [-1,1]) {
+    for (let i=0;i<4;i++) {
+      const zz=z+4-i*2.65;
+      mesh(GEO.box,mat(white),world,x+side*4.65,0.43,zz,1.62,0.85,0.93);
+      mesh(GEO.box,lit,world,x+side*4.65,0.86,zz,1.14,0.04,0.1);
+    }
+  }
+  harborSign(world,'מעבדת החליפות',x,lab+3.65,z-5.98,8,1.5,'#263b6b');
+  const core = new THREE.Group(); core.position.set(x,lab+2.3,z-3.6); world.add(core);
+  mesh(GEO.sph,lit,core,0,0,0,1.19,1.19,1.19);
+  for (let i=0;i<3;i++) {
+    const r=mesh(new THREE.TorusGeometry(1,0.045,7,24),lit,core);
+    r.rotation.set(i*0.7,i*1.04,0.2);
+  }
+  TOWER.rotor = core;
+  const display = buildHulkbuster().root;
+  display.position.set(x-3.7,lab+0.47,z-4.25);
+  display.rotation.y = -0.25;
+  display.scale.setScalar(0.65);
+  TOWER.display = display;
+  TOWER.displayBase = mesh(GEO.cyl,mat(steel),world,x-3.7,lab+0.24,z-4.25,2.8,0.48,2.8);
+  world.add(display);
+
+  addHarborStop('towerLab',x,z-4.8,'לעלות למעבדת החליפות 🛗',
+    () => rideTowerLift(x,lab,z+3.4));
+  addHarborStop('towerRoof',x+4.1,z-2.6,'לעלות למנחת שעל הגג 🛗',
+    () => rideTowerLift(x,roof,z+1.5),lab);
+  addHarborStop('towerLobby',x-4.1,z-2.6,'לרדת ללובי 🛗',
+    () => rideTowerLift(x,0,z+2.9),lab);
+  addHarborStop('towerDown',x-4.1,z+4.2,'לרדת למעבדת החליפות 🛗',
+    () => rideTowerLift(x,lab,z+3.4),roof);
+  harborSign(world,'↑ למעבדה',x,2.7,z-5.9,3.9,0.83,'#263b6b');
+  harborSign(world,'↑ לגג',x+4.1,lab+2.4,z-3.8,2.7,0.73,'#263b6b');
+  harborSign(world,'↓ ללובי',x-4.1,lab+2.4,z-3.8,3.0,0.73,'#263b6b');
+  harborSign(world,'↓ למעבדה',x-4.1,roof+1.72,z+5.58,3.2,0.8,'#263b6b');
+  TOWER.rooms = [{y:0,cut:[...middle,...crown],floorCover:lower.slice(3)}, {y:lab,cut:crown,floorCover:middle.slice(4)}];
+  TOWER.layers = [...lower,...middle,...crown];
+  addGold('g7',x,roof,z);
+  for (let i=0;i<8;i++) addStud(x,4+i*3.4,z+9.7,10,null,'tw'+i);
+  studRow(x-2.4,z+5.6,x-2.4,z-3.1,5);
+}
+function towerTreasureStep() {
+  const {x,z,lab,roof,room} = TOWER;
+  if (P.pos.y > roof - 1) return {x,y:roof,z};
+  if (room === TOWER.rooms[1]) return {x:x+4.1,y:lab,z:z-2.6};
+  if (room === TOWER.rooms[0] || (Math.abs(P.pos.x-x)<2.2 && P.pos.z>z+6 && P.pos.z<z+11))
+    return {x,y:0,z:z-4.8};
+  return {x,y:0,z:z+9.7};
+}
+function rideTowerLift(x,y,z) {
+  if (P.assembly) return;
+  sfx(330,0.32,'sine',0.065,660);
+  burstSparkle(P.pos.x,P.pos.y+1,P.pos.z,14,['#98ecff','#f4ffff']);
+  P.pos.set(x,y,z); P.vel.set(0,0,0); P.prevY=y;
+  P.onGround=P.wasGround=true;
+  camTarget.set(x,y+P.h*0.75,z);
+  indoorView=y===TOWER.roof?0:1;
+  BUD.sayT=0; BUD.adviceAt=time+2.5;
+  updateTowerView(0);
+  burstSparkle(x,y+0.7,z,26,['#98ecff','#f4ffff','#8bbcff']);
+  toast(y===TOWER.roof?'מנחת המגדל ✨':y===TOWER.lab?'מעבדת החליפות':'לובי מגדל הנוקמים');
+}
+function updateTowerView(dt) {
+  const {x,z,lab,roof} = TOWER;
+  const inside = Math.abs(P.pos.x-x)<6.45 && Math.abs(P.pos.z-z)<6.56;
+  TOWER.room = inside && P.pos.y>=0 && P.pos.y<lab-0.22 ? TOWER.rooms[0]
+    : inside && P.pos.y>=lab-0.22 && P.pos.y<19.28 ? TOWER.rooms[1] : null;
+  if (TOWER.lastRoom !== TOWER.room) {
+    TOWER.layers.forEach(part=>{part.visible=true;});
+    if (TOWER.room) for (const part of [...TOWER.room.cut,...TOWER.room.floorCover]) part.visible=false;
+    TOWER.lastRoom=TOWER.room;
+  }
+  if (TOWER.rotor) {
+    TOWER.rotor.visible=TOWER.room===TOWER.rooms[1];
+    TOWER.display.visible=TOWER.displayBase.visible=TOWER.rotor.visible;
+    TOWER.rotor.rotation.y += dt*0.75;
+    TOWER.rotor.rotation.z += dt*0.24;
+  }
 }
 
 function buildHarbor() {
@@ -1371,7 +1549,8 @@ function updateHarbor(dt, pc) {
       const it = items[i];
       it.pickup.rotation.set(0.5, time * 2.3, 0.47);
       it.pickup.position.y = it.y + Math.sin(time * 3 + it.x) * 0.18;
-      if (pc.distanceTo(it.pickup.position) >= 1.65) continue;
+      pulsePickup(it.glow,time*4+it.x);
+      if (!inPickupRange(pc,it.x,it.pickup.position.y,it.z,items===harbor.pearls?3.7:4.6)) continue;
       world.remove(it.pickup); items.splice(i, 1);
       if (items === harbor.pearls) awardHarborPearl(it.id, it.x, it.y, it.z);
       else {
@@ -1627,7 +1806,7 @@ function nearbyBuddyAdvice() {
   const near = (x, z, radius = 10) => Math.hypot(P.pos.x - x, P.pos.z - z) < radius;
   const missing = id => !S.pickups.has(id);
   const interaction = findInteract();
-  if (interaction?.kind === 'silver' && !P.c.strong) {
+  if (interaction?.kind === 'silver' && !canPushHeavy()) {
     return 'הבלוק הזה כבד. נסו להתקרב אליו בתור פטריק או הלק באסטר!';
   }
   if (indoorRooms[0].inside && missing('postcardDiner')) {
@@ -1648,6 +1827,9 @@ function nearbyBuddyAdvice() {
   if (near(theater.x, theater.z, 11) && missing('postcardStage')) {
     return indoorRooms[1].inside ? 'עלו על הבמה ליד הצדף הגדול. בואו ננגן! 🎵'
       : 'בואו ניכנס דרך הפתח הרחב של התיאטרון. יש בפנים במה שאפשר לנגן עליה! 🎵';
+  }
+  if (near(TOWER.x,TOWER.z,17)) {
+    return 'בואו ניכנס למגדל הנוקמים! המעליות מובילות למעבדת החליפות ולגג. 🛗';
   }
   if (near(carousel.x, carousel.z, 11) && missing('postcardRide')) {
     return 'עלו על הקרוסלה והישארו לסיבוב. כשתרצו לרדת, אפשר לקפוץ! 🎠';
@@ -1704,7 +1886,7 @@ const GOLD_TIPS = {
   g3: 'חפשו ערימת לגו ליד הבית ובנו מדרגות.',
   g4: 'בחרו דמות חזקה והזיזו את הבלוק הכסוף.',
   g5: 'בנו טרמפולינה ליד בית האננס וקפצו לגג.',
-  g7: 'בחרו דמות שיכולה לעוף ועלו לגג.',
+  g7: 'היכנסו למגדל הנוקמים ועלו דרך המעבדה, או טוסו הישר לגג.',
   g8: 'טפסו לגג הראשון ובנו גשר לגג הבא.',
 };
 function findBuddyTarget() {
@@ -1715,7 +1897,7 @@ function findBuddyTarget() {
   const consider = (ref, label, tip = '', y = ref.y, done = () => ref.dead) => {
     const { x, z } = ref;
     const distance = Math.hypot(x - P.pos.x, y - P.pos.y, z - P.pos.z);
-    if (!done() && (!best || distance < best.distance)) best = { x, y, z, label, tip, done, distance };
+    if (!done() && (!best || distance < best.distance)) best = { x, y, z, label, tip, done, distance, step: ref.id === 'g7' ? towerTreasureStep : null };
   };
   for (const gold of golds) if (!gold.hidden) consider(gold, '⭐ לבנת זהב', GOLD_TIPS[gold.id]);
   for (const piece of pieces) consider(piece, piece.color === 'red' ? '🟥 חלק אדום' : '🟩 חלק ירוק');
@@ -1823,12 +2005,12 @@ function updateBuddy(dt) {
     for (const it of setItems) {
       if (it.dead || it.type === 'balloon' || it.g.position.distanceTo(pp) >= (BUD.target ? 2 : 7)) continue;
       const d = BUD.pos.distanceTo(it.g.position);
-      if (d < bd) { bd = d; tgtSet = it; }
+      if (d < bd && clearPickupPath(pp,it.x,it.y+0.85,it.z)) { bd = d; tgtSet = it; }
     }
     if (!tgtSet) for (const s of studs) {
       if (s.dead || s.vel || s.m.position.distanceTo(pp) >= (BUD.target ? 2 : 5)) continue;
       const d = BUD.pos.distanceTo(s.m.position);
-      if (d < bd) { bd = d; tgt = s; }
+      if (d < bd && clearPickupPath(pp,s.m.position.x,s.m.position.y,s.m.position.z)) { bd = d; tgt = s; }
     }
   }
   let goal;
@@ -1875,25 +2057,115 @@ function updateBuddy(dt) {
 // =====================================================================
 const firstCharacter = CHARS.findIndex(c => c.id === 'krabs');
 const P = { ci: firstCharacter, c: CHARS[firstCharacter], m: null, pos: new THREE.Vector3(0, 0, 30), vel: new THREE.Vector3(), prevY: 0, yaw: PI, r: 0.5, h: 2.4,
-  onGround: true, wasGround: true, jumps: 1, celebrate: 0, fuel: 100, suitT: 0, flying: false, atkT: 0, safe: new THREE.Vector3(0, 0, 30) };
+  onGround: true, wasGround: true, jumps: 1, celebrate: 0, fuel: 100, armor: 0, assembly: null, flying: false, atkT: 0, safe: new THREE.Vector3(0, 0, 30) };
 function setCharacter(i, keepPos) {
+  clearAssembly();
   const old = P.m; if (old) scene.remove(old.root);
-  P.ci = (i + CHARS.length) % CHARS.length; P.c = CHARS[P.ci]; P.suitT = 0;
+  P.ci = (i + CHARS.length) % CHARS.length; P.c = CHARS[P.ci]; P.armor = 0;
   P.m = P.c.build(); scene.add(P.m.root);
   P.r = P.m.r; P.h = P.m.h;
   setupBuddy();
-  $('charName').textContent = P.c.name; $('charPow').textContent = P.c.pow;
+  refreshPlayerArmor();
   if (old) { burstSparkle(P.pos.x, P.pos.y + 1.2, P.pos.z, 30); sfx(660, 0.15, 'triangle', 0.06, 400); }
   updateCamDist();
 }
-function suitUp(on) {
-  scene.remove(P.m.root);
-  P.m = on ? TONY_SUIT() : P.c.build(); scene.add(P.m.root);
-  P.suitT = on ? 15 : 0; P.h = P.m.h; P.r = P.m.r;
-  burstSparkle(P.pos.x, P.pos.y + 1.2, P.pos.z, 40); sfx(on ? 300 : 600, 0.5, 'sawtooth', 0.05, on ? 900 : -300);
-  if (on) toast('החליפה הגיעה! החזיקו קפיצה כדי לטוס');
+const ARMOR_NAMES = ['טוני סטארק','איירון מן','הלק באסטר'];
+const ARMOR_ACTIONS = ['להרכיב איירון מן','להרכיב הלק באסטר','לחזור לטוני'];
+const isHulk = () => P.c.id === 'hulk' || P.armor === 2;
+const canFly = () => P.c.fly || P.armor > 0;
+const canPushHeavy = () => P.c.strong || isHulk();
+
+function refreshPlayerArmor() {
+  const tony = P.c.suit;
+  $('charName').textContent = tony ? ARMOR_NAMES[P.armor] : P.c.name;
+  $('charPow').textContent = !tony ? P.c.pow : P.armor === 2 ? '🚀 טיסה גבוהה • 💪 כוח' :
+    P.armor === 1 ? '🚀 החזיקו קפיצה כדי לטוס' : '⚡ שלוש צורות שריון';
+  const button = $('bArmor');
+  button.classList.toggle('hidden',!tony);
+  button.textContent = P.assembly ? 'מרכיבים את החליפה…' : ARMOR_ACTIONS[P.armor];
+  button.disabled = !!P.assembly;
 }
-function canFly() { return P.c.fly || P.suitT > 0; }
+
+function clearAssembly() {
+  if (!P.assembly) return;
+  scene.remove(P.assembly.preview);
+  P.m.root.visible = true;
+  P.assembly = null;
+}
+
+function armorFits(model) {
+  return !solids.some(s => P.pos.x+model.r>s.minX && P.pos.x-model.r<s.maxX
+    && P.pos.z+model.r>s.minZ && P.pos.z-model.r<s.maxZ
+    && P.pos.y+model.h>s.minY+0.05 && P.pos.y<s.maxY-0.055);
+}
+
+function cycleArmor() {
+  if (state !== 'play' || !P.c.suit || P.assembly) return;
+  if (!P.onGround) { toast('נחתו כדי להחליף חליפה. 🛬',2); return; }
+  const target = (P.armor+1)%ARMOR_NAMES.length;
+  const model = target === 2 ? buildHulkbuster() : target === 1 ? TONY_SUIT() : P.c.build();
+  if (!armorFits(model)) { toast('כאן צפוף מדי. נסו להרכיב את החליפה במקום פתוח. ✨',3); return; }
+  const preview = new THREE.Group(), parts = [];
+  model.root.updateMatrixWorld(true);
+  // Capture each visible part in model space. Its real geometry flies into place.
+  model.root.traverseVisible(node => {
+    if (!node.isMesh) return;
+    const panel = new THREE.Mesh(node.geometry,node.material);
+    node.matrixWorld.decompose(panel.position,panel.quaternion,panel.scale);
+    const home = panel.position.clone();
+    const order = clamp(home.y/model.h,0,1);
+    const angle = Math.atan2(home.x,home.z) + parts.length*0.31;
+    const distance = target===2 ? 4.6 : 3.1;
+    const offset = new THREE.Vector3(Math.sin(angle)*distance,1.7+order*1.3,Math.cos(angle)*distance);
+    panel.visible = false;
+    parts.push({panel,home,offset,delay:order*0.49 + (parts.length%5)*0.037});
+    preview.add(panel);
+  });
+  const ring = new THREE.Mesh(assemblyRingGeometry,assemblyRingMaterial);
+  ring.rotation.x = -PI/2;
+  preview.add(ring);
+  preview.position.copy(P.pos);
+  preview.rotation.y = P.yaw;
+  scene.add(preview);
+  P.assembly = {target,model,preview,ring,parts,elapsed:0,seconds:target===2?1.72:1.26,beat:-1};
+  P.vel.x=P.vel.z=0;
+  refreshPlayerArmor();
+  toast(target===0?'טוני יוצא מהחליפה':target===1?'שריון איירון מן בדרך!':'מרכיבים את הלק באסטר!',2.2);
+}
+
+const assemblyRingGeometry = new THREE.TorusGeometry(1,0.037,7,36);
+const assemblyRingMaterial = new THREE.MeshBasicMaterial({color:'#84f4ff',transparent:true,opacity:0.8,depthWrite:false});
+function updateAssembly(dt) {
+  const a = P.assembly;
+  if (!a) return;
+  a.elapsed += dt;
+  const t = Math.min(1,a.elapsed/a.seconds);
+  const beat = Math.floor(t*4.01);
+  if (beat!==a.beat && beat<4) {
+    a.beat=beat;
+    sfx([230,360,520,790][beat],0.16,'triangle',0.072,120);
+  }
+  a.preview.position.copy(P.pos);
+  a.ring.position.y = 0.15 + Math.sin(t*PI)*a.model.h*0.73;
+  a.ring.scale.setScalar((a.target===2?2.37:1.4)+Math.sin(t*PI)*1.3);
+  for (const entry of a.parts) {
+    const phase = clamp((t-entry.delay)/0.48,0,1);
+    entry.panel.visible = phase>0;
+    entry.panel.position.copy(entry.home).addScaledVector(entry.offset,Math.pow(1-phase,3));
+  }
+  if (t>0.47) P.m.root.visible=false;
+  if (t<1) return;
+  clearAssembly();
+  scene.remove(P.m.root);
+  P.m=a.model;
+  P.armor=a.target;
+  P.h=P.m.h; P.r=P.m.r; P.fuel=100;
+  scene.add(P.m.root);
+  refreshPlayerArmor(); updateCamDist();
+  showHulkPulse(P.pos.y);
+  burstSparkle(P.pos.x,P.pos.y+P.h*0.45,P.pos.z,a.target===2?41:24,['#a2efff','#fff0ab','#f36b45']);
+  if (a.target===2) sfx(140,0.35,'triangle',0.11,480);
+}
 
 function collideWorld(e) {
   e.onGround = false;
@@ -2149,28 +2421,30 @@ function updatePlayer(dt) {
   const c = P.c;
   const xBefore = P.pos.x, zBefore = P.pos.z;
   const startedGrounded = P.onGround;
+  const hulk = isHulk();
   // movement relative to camera
   const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = -fz, rz = fx;
   let mx = rx * move.x + fx * move.y, mz = rz * move.x + fz * move.y;
   const len = Math.hypot(mx, mz);
-  const spd = c.speed * (P.suitT > 0 ? 1.15 : 1) * (P.flying && c.flyFast ? 1.4 : 1);
-  P.vel.x = harbor.liftTime > 0 ? 0 : mx * spd;
-  P.vel.z = harbor.liftTime > 0 ? 0 : mz * spd;
-  const moving = len > 0.08;
+  const spd = (hulk ? 8 : c.speed * (P.armor === 1 ? 1.15 : 1)) * (P.flying && c.flyFast ? 1.4 : 1);
+  const locked = harbor.liftTime > 0 || !!P.assembly;
+  P.vel.x = locked ? 0 : mx * spd;
+  P.vel.z = locked ? 0 : mz * spd;
+  const moving = !locked && len > 0.08;
   if (moving) { P.yaw = lerpAngle(P.yaw, Math.atan2(mx, mz), Math.min(1, dt * 12)); }
   // gentle auto-camera behind player while walking
   if (moving && time - lastCamInput > 1.5 && Math.abs(camInput) < 0.01) camYaw = lerpAngle(camYaw, P.yaw + PI, dt * 0.8 * len);
-  if (pressed('jump')) {
+  if (!locked && pressed('jump')) {
     if (P.onGround) {
-      P.vel.y = c.jump;
-      if (c.id === 'hulk') { showHulkPulse(P.pos.y); sfx(205, 0.25, 'triangle', 0.065, 550); }
+      P.vel.y = hulk ? 12.5 : c.jump;
+      if (hulk) { showHulkPulse(P.pos.y); sfx(205, 0.25, 'triangle', 0.065, 550); }
       else sfx(420, 0.12, 'square', 0.04, 300);
     }
     else if (c.dbl && P.jumps > 0) { P.vel.y = c.jump * 0.92; P.jumps--; burstSparkle(P.pos.x, P.pos.y, P.pos.z, 8, ['#bfefff', '#ffffff']); sfx(640, 0.12, 'sine', 0.05, 400); }
   }
   P.flying = false;
-  if (canFly() && held.jump && !P.onGround && !pressed('jump')) {
-    P.flying = true; const up = c.flyHigh ? 12 : c.flyFast ? 9 : 7;
+  if (!locked && canFly() && held.jump && !P.onGround && !pressed('jump')) {
+    P.flying = true; const up = hulk || c.flyHigh ? 12 : c.flyFast ? 9 : 7;
     if (P.vel.y < up) P.vel.y = Math.min(up, P.vel.y + 55 * dt);
   }
   P.vel.y -= 30 * dt;
@@ -2187,10 +2461,8 @@ function updatePlayer(dt) {
       P.vel.y = 28; P.pos.y = t.y + 0.7; P.onGround = false; t.squash = 1; sfx(300, 0.35, 'sine', 0.07, 700);
     }
   }
-  // tony suit timer
-  if (P.suitT > 0) { P.suitT -= dt; if (P.suitT <= 0) suitUp(false); }
   // interactions
-  const it = findInteract();
+  const it = P.assembly ? null : findInteract();
   let hint = '';
   const nextObject = it?.o || null;
   const keepLift = nearbyObject?.id === 'bubbleLift' && harbor.liftTime > 0;
@@ -2217,26 +2489,29 @@ function updatePlayer(dt) {
       hint = 'התקרבו כדי לפתוח את המתנה 🎁';
       if (activate) openGift(it.o);
     } else if (it.kind === 'silver') {
-      if (c.strong || (c.id === 'mk34')) { hint = 'התקרבו כדי להזיז את הבלוק 💪'; if (activate) pushSilver(it.o); }
+      if (canPushHeavy()) { hint = 'התקרבו כדי להזיז את הבלוק 💪'; if (activate) pushSilver(it.o); }
       else hint = 'בלוק כסוף כבד! רק דמות חזקה 💪 יכולה להזיז אותו (הלק באסטר, פטריק, מארק 34)';
     }
-  } else if (c.suit && pressed('act')) suitUp(P.suitT <= 0);
-  else if (c.suit && P.suitT <= 0) hint = '';
+  } else if (c.suit && pressed('act')) cycleArmor();
   // build progress UI
   const pile = it && it.kind === 'pile' ? it.o : null;
   piles.forEach(pl => { if (pl !== pile || (!held.act && nearbyTime < 0.25)) pl.progress = Math.max(0, pl.progress - dt * 0.8); });
   $('prog').classList.toggle('show', !!(pile && pile.progress > 0));
   if (pile) $('progIn').style.width = (pile.progress * 100) + '%';
   // hints near tall places
-  if (!hint && !canFly() && Math.hypot(P.pos.x - 92, P.pos.z + 70) < 9) hint = 'המגדל גבוה מאוד! דמות שטסה ✈️ תגיע ללמעלה';
-  if (!hint && c.suit && P.suitT <= 0 && Math.hypot(P.pos.x - 92, P.pos.z + 70) < 9) hint = `לחצו ${actName()} כדי לקרוא לחליפה ולטוס!`;
+  if (!hint && P.assembly) hint = '⚡ מחברים את חלקי השריון';
+  if (!hint && !TOWER.room && Math.hypot(P.pos.x-TOWER.x,P.pos.z-TOWER.z)<15 && P.pos.y<2)
+    hint = 'הדלת הדרומית פתוחה. היכנסו למגדל הנוקמים!';
+  if (!hint && c.suit) hint = `לחצו ${actName()} כדי ${ARMOR_ACTIONS[P.armor]}`;
   setHint(hint);
   // character switching
   if (pressed('next')) setCharacter(P.ci + 1, true);
   if (pressed('prev')) setCharacter(P.ci - 1, true);
   const velocity = Math.hypot(P.pos.x - xBefore, P.pos.z - zBefore) / Math.max(dt, 0.001);
   updatePlaygrounds(dt);
-  if (c.id === 'hulk' && !startedGrounded && P.onGround && incomingY < -5) {
+  updateTowerView(dt);
+  updateAssembly(dt);
+  if (hulk && !startedGrounded && P.onGround && incomingY < -5) {
     showHulkPulse(P.pos.y);
     sfx(112, 0.24, 'sine', 0.085, -55);
   }
@@ -2261,7 +2536,7 @@ function updatePlayer(dt) {
 function updateWorld(dt) {
   const pc = new THREE.Vector3(P.pos.x, P.pos.y + P.h * 0.5, P.pos.z);
   updateHarbor(dt, pc);
-  const magR = P.c.magnet || 1.6;
+  const magR = P.c.magnet ? 5.9 : 4.5;
   for (const s of studs) {
     if (s.dead) continue;
     s.age += dt; s.t += dt;
@@ -2271,19 +2546,22 @@ function updateWorld(dt) {
     } else s.m.position.y = s.baseY + Math.sin(s.t * 3) * 0.12;
     s.m.rotation.y += dt * 3;
     const d = s.m.position.distanceTo(pc);
-    if (d < magR + 1.2 && s.age > 0.35) { s.m.position.lerp(pc, Math.min(1, dt * 12)); if (d < 0.9) collectStud(s); }
+    if (d < magR && s.age > 0.35 && inPickupRange(pc,s.m.position.x,s.m.position.y,s.m.position.z,magR,2.1)) {
+      s.m.position.lerp(pc, Math.min(1, dt * 16)); if (d < 0.9) collectStud(s); }
   }
   for (let i = studs.length - 1; i >= 0; i--) if (studs[i].dead) studs.splice(i, 1);
   for (const o of golds) {
     if (o.dead || o.hidden) continue;
     o.m.rotation.y += dt * 1.8; o.m.position.y = o.y + Math.sin(time * 2.5) * 0.18;
-    if (o.popT > 0) { o.popT -= dt; o.m.scale.setScalar(1 + o.popT); }
-    if (o.m.position.distanceTo(pc) < 1.6) collectGold(o);
+    if (o.popT > 0) { o.popT = Math.max(0,o.popT-dt); o.m.scale.setScalar(1.26+o.popT); }
+    pulsePickup(o.glow,time*4+o.x);
+    if (inPickupRange(pc,o.x,o.m.position.y,o.z,4.3)) collectGold(o);
   }
   for (const p of pieces) {
     if (p.dead) continue;
     p.t += dt; p.m.rotation.y += dt * 2; p.m.position.y = p.y + Math.sin(p.t * 3) * 0.2;
-    if (p.m.position.distanceTo(pc) < 1.6) collectPiece(p);
+    pulsePickup(p.glow,time*4+p.t);
+    if (inPickupRange(pc,p.x,p.m.position.y,p.z,4.3)) collectPiece(p);
   }
   for (const it of setItems) {
     if (it.dead) continue;
@@ -2291,8 +2569,9 @@ function updateWorld(dt) {
     if (it.type === 'coin') { it.g.children[0].rotation.z += dt * 3; it.g.position.y = it.y + Math.sin(it.t * 3) * 0.15; }
     else if (it.type === 'balloon') { it.g.position.y = it.y + Math.sin(it.t * 1.5) * 0.5; it.g.rotation.y += dt * 0.5; }
     else it.g.rotation.y = Math.sin(it.t) * 0.4;
-    const c = it.g.position, dy = (it.type === 'balloon' ? c.y + 1.2 : c.y + 0.8) - pc.y;
-    if (Math.hypot(c.x - pc.x, c.z - pc.z) < (it.type === 'balloon' ? 2.2 : 1.6) && Math.abs(dy) < 2.2) collectSet(it);
+    const c = it.g.position;
+    pulsePickup(it.glow,time*3+it.t);
+    if (inPickupRange(pc,c.x,c.y+(it.type==='balloon'?1.35:0.8),c.z,it.type==='balloon'?4.65:4.2)) collectSet(it);
   }
   for (const g of gifts) {
     if (!g.opened) { g.t += dt; g.lid.position.y = 1.0 + Math.max(0, Math.sin(g.t * 4)) * 0.06; }
@@ -2350,7 +2629,7 @@ function updateWorld(dt) {
 const buddyBubbleAnchor = new THREE.Vector3();
 function updateBuddyBubble() {
   const bubble = $('bubble2');
-  if (state !== 'play' || BUD.sayT <= 0 || !BUD.m) { bubble.classList.add('hidden'); return; }
+  if (state !== 'play' || BUD.sayT <= 0 || !BUD.m || P.assembly) { bubble.classList.add('hidden'); return; }
   const v = buddyBubbleAnchor.set(BUD.pos.x, BUD.pos.y + 2.28, BUD.pos.z).project(camera);
   const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
   const margin = Math.min(145, innerWidth * 0.44);
@@ -2388,7 +2667,7 @@ function updateCamera(dt) {
   if (Math.abs(camPitchInput) > 0.01) { camPitch = clamp(camPitch + camPitchInput * dt * 1.4, 0.08, 1.15); lastCamInput = time; }
   const tgt = new THREE.Vector3(P.pos.x, P.pos.y + P.h * 0.75, P.pos.z);
   camTarget.lerp(tgt, 1 - Math.exp(-dt * 10));
-  indoorView += ((indoorRooms.some(room => room.inside) ? 1 : 0) - indoorView) * (1 - Math.exp(-dt * 7));
+  indoorView += ((TOWER.room || indoorRooms.some(room => room.inside) ? 1 : 0) - indoorView) * (1 - Math.exp(-dt * 7));
   const pitch = THREE.MathUtils.lerp(camPitch, 1.14, indoorView);
   const d = THREE.MathUtils.lerp(camDist * camZoom, 5.8, indoorView);
   camera.position.set(camTarget.x + Math.sin(camYaw) * Math.cos(pitch) * d, camTarget.y + Math.sin(pitch) * d, camTarget.z + Math.cos(camYaw) * Math.cos(pitch) * d);
@@ -2419,6 +2698,7 @@ function drawMini() {
   for (const o of golds) if (!o.dead && !o.hidden) { mctx.fillStyle = Math.floor(time * 3) % 2 ? '#ffd23f' : '#fff3bf'; mctx.fillRect(X(o.x) - 3, Z(o.z) - 3, 6, 6); }
   for (const it of setItems) if (!it.dead) dot(it.x, it.z, it.type === 'coin' ? '#ff2d2d' : it.type === 'balloon' ? '#ff9ff3' : '#ffb3c6', 1.6);
   for (const stop of harbor.stops) dot(stop.x, stop.z, '#58e0e5', 2.2);
+  dot(TOWER.x,TOWER.z,'#8ca9ff',4);
   for (const gate of bubbleGates) if (!S.pickups.has(gate.id)) dot(gate.x, gate.z, '#c070ed', 2);
   dot(carousel.x, carousel.z, '#ffc5ff', 3);
   dot(theater.x, theater.z, '#c9a7ff', 3);
@@ -2523,6 +2803,7 @@ $('bKeep').onclick = () => show('play');
 $('bSwap').onclick = openPick;
 $('bGuide').onclick = toggleBuddyGuide;
 $('bAskBuddy').onclick = askBuddy;
+$('bArmor').onclick = cycleArmor;
 $('bPause').onclick = () => onKey('Escape');
 addEventListener('gamepadconnected', () => { padOn = true; setFocus(focusIdx); });
 
