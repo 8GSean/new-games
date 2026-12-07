@@ -66,6 +66,12 @@
   .bub2::after{content:"";position:absolute;top:100%;left:calc(50% - 9px);border:9px solid transparent;border-top-color:#fff5ad;border-bottom:0}
   .bub2[data-buddy="patrick"]::after{border-top-color:#ffe1ee}
   .bub2.docked::after{display:none}
+  .bub2.room-docked{right:10px;transform:none}
+  @media(max-width:510px) and (orientation:portrait){
+    .bub2.room-docked{box-sizing:border-box;max-width:calc(100vw - 138px)}
+    .free-explore.indoor-view #hint{top:137px;bottom:auto;left:auto;right:10px;transform:none;
+      max-width:calc(100vw - 150px);font-size:14px;padding:5px 8px;white-space:normal;border-radius:12px}
+  }
   #bubble:after{content:"";position:absolute;bottom:-12px;left:50%;margin-left:-10px;border:12px solid transparent;border-top-color:#fff;border-bottom:0}
   /* touch */
   #touch{position:fixed;inset:0;pointer-events:none}
@@ -1008,6 +1014,7 @@ function animateCharacter(model, dt, frame) {
 // =====================================================================
 const world = new THREE.Group(); scene.add(world);
 const solids = [];          // {minX,maxX,minY,maxY,minZ,maxZ}
+const solidMeshes = new WeakMap();
 const studInst = [];        // instanced decorative studs [x,y,z,color]
 const S = { studs: 0, gold: new Set(), redFound: 0, greenFound: 0, redGiven: 0, greenGiven: 0, opened: new Set(), built: new Set(), pushed: new Set(), pickups: new Set(), setCount: { coin: 0, balloon: 0, shell: 0 }, coinsGiven: false };
 
@@ -1025,7 +1032,10 @@ function brick(x, y, z, w, h, d, color, opt = {}) {
     m = mesh(GEO.box, mat(color), world, x, y + h / 2, z, w, h, d);
     if (opt.studs !== false) for (let i = 0; i < Math.round(w); i++) for (let j = 0; j < Math.round(d); j++) studInst.push([x - w / 2 + 0.5 + i, y + h + 0.1, z - d / 2 + 0.5 + j, color]);
   }
-  if (opt.solid !== false) m.userData.solid = addSolid(x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2);
+  if (opt.solid !== false) {
+    m.userData.solid = addSolid(x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2);
+    solidMeshes.set(m.userData.solid, m);
+  }
   return m;
 }
 function groundPatch(x0, x1, z0, z1, color) {
@@ -1342,8 +1352,8 @@ function cityBuilding(x, z, w, d, h, palette, y = 0) {
     return new THREE.MeshPhongMaterial({ map: texture, shininess: 30 });
   };
   const front = facade(w), side = facade(d), cap = mat(stone);
-  mesh(GEO.box, [side, side, cap, cap, front, front], world, x, y + h / 2, z, w, h, d);
-  addSolid(x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2);
+  const facadeMesh = mesh(GEO.box, [side, side, cap, cap, front, front], world, x, y + h / 2, z, w, h, d);
+  solidMeshes.set(addSolid(x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2), facadeMesh);
 }
 
 function cityBillboard(title, x, y, z, width, height, color, glow) {
@@ -1533,6 +1543,106 @@ function cityChunkRandom(ix, iz) {
   };
 }
 
+const OUTER_LANDMARKS = [
+  { name: 'מגדל פלאטאיירון', color: '#e9b675', sign: '#8d4d42' },
+  { name: 'תחנת גרנד סנטרל', color: '#9bd4ff', sign: '#345770' },
+  { name: 'גשר בסגנון ברוקלין', color: '#8ef0d2', sign: '#355c67' },
+];
+
+function outerLandmarkFor(ix, iz) {
+  // The streets nearest the north gate introduce all three sights.
+  if (ix === 1 && iz === -3) return { kind: 1, x: 45, z: 15 };
+  if (ix === 2 && iz === -3) return { kind: 0, x: 15, z: 45 };
+  if (ix === 2 && iz === -4) return { kind: 2, x: 15, z: 45 };
+  if (ix % 2 !== 0 || iz % 2 !== 0) return null;
+  const kind = ((ix / 2 + iz) % OUTER_LANDMARKS.length + OUTER_LANDMARKS.length) % OUTER_LANDMARKS.length;
+  return { kind, x: 15, z: 15 };
+}
+
+function placeOuterLandmark(chunk, landmark) {
+  const { group, assets, prop, solidProp, wedges } = chunk;
+  const { kind, x, z } = landmark;
+  const stone = '#c6a68d', trim = '#eee0c3', shadow = '#827575';
+  const at = (dx, y, dz, w, h, d, color) => prop(x+dx, y, z+dz, w, h, d, color);
+  const solid = (dx, y, dz, w, h, d, color) => solidProp(x+dx, y, z+dz, w, h, d, color);
+
+  if (kind === 0) {
+    at(0, 0.11, 0, 22, 0.16, 23, '#bca7a1');
+    const height = 32, width = 16, length = 19;
+    wedges.push({x, y: height / 2, z, w: width, h: height, d: length, color:'#dbac88'});
+    wedges.push({x, y: height + 0.46, z, w: width + 0.6, h: 0.92, d: length + 0.6, color:'#eee0c3'});
+    wedges.push({x, y: height + 2.05, z:z-1.25, w: width * 0.78, h: 2.25, d: length * 0.77, color:'#b47d69'});
+    // Follow the taper in short segments so the point and sidewalks are usable.
+    for (let i = 0; i < 8; i++) {
+      const half = width * 0.5 * (1 - 0.72 * (i + 0.5) / 8), depth = length / 8;
+      chunk.collider(x-half, x+half, 0, height+0.92, z-length/2+i*depth, z-length/2+(i+1)*depth);
+    }
+    at(0, 2.6, 9.57, 2.95, 4.05, 0.28, '#576373');
+    at(0, 5.4, 9.9, 4.5, 0.22, 1.3, '#684665');
+  } else if (kind === 1) {
+    at(0, 0.10, 0, 23, 0.14, 22, '#d2bca9');
+    at(0, 0.19, 0, 4.4, 0.05, 22, '#eee3ce');
+    for (const side of [-1,1]) {
+      solid(side*8.2, 3.2, 0, 5.8, 6.4, 16, stone);
+      at(side*8.2, 6.59, 0, 6.15, 0.38, 16.35, trim);
+      for (const end of [-1,1]) {
+        for (const dx of [-1.7,1.7]) at(side*8.2+dx,3.2,end*8.03,1.24,3.6,0.31,'#6194a0');
+        solid(side*4.75, 2.55, end*7.85, 1.18, 5.1, 1.18, trim);
+      }
+    }
+    for (const side of [-1,1]) {
+      solid(0, 6.75, side*7.85, 10, 1.5, 2, stone);
+      at(0, 7.65, side*7.85, 12, 0.35, 2.6, trim);
+      const arch = mesh(assets.arch, mat('#e7ceb2'), group, x, 4.2, z + side*8.97);
+      arch.castShadow = false;
+      const face = mesh(GEO.cyl, mat('#e3cfad'), group, x, 9.05, z + side*8.26, 3.1, 0.50, 3.1);
+      face.rotation.x = PI / 2; face.castShadow = false;
+      const clock = new THREE.Mesh(assets.clockFace, assets.clockMaterial);
+      clock.position.set(x, 9.05, z + side*8.54);
+      clock.rotation.y = side === 1 ? 0 : PI;
+      group.add(clock);
+    }
+  } else {
+    at(0, 0.08, 0, 21, 0.13, 16.2, '#379db6');
+    for (const side of [-1, 1]) {
+      at(side*10.75, 0.17, 0, 0.55, 0.24, 16.7, '#abcad1');
+      at(0, 0.17, side*8.15, 21.7, 0.25, 0.53, trim);
+      for (let step = 0; step < 5; step++) {
+        const height = 1.40 - 0.27 * step;
+        solid(0, height / 2, side*(6.55+step*0.86), 4.62, height, 0.88, '#b69c8c');
+      }
+      at(side*2.3, 1.87, 0, 0.13, 0.56, 12.55, '#eac59a');
+      for (const end of [-1,1]) {
+        solid(side*2.85, 3.7, end*4.95, 0.98, 7.4, 1.10, stone);
+        at(side*2.85, 7.55, end*4.95, 1.38, 0.36, 1.37, trim);
+      }
+    }
+    solid(0, 0.84, 0, 4.62, 1.68, 12.4, '#b19787');
+    for (const end of [-1,1]) {
+      at(0, 6.85, end*4.95, 6.45, 0.52, 1.03, shadow);
+      at(0, 5.95, end*4.95, 5.6, 0.30, 0.69, '#a3928d');
+    }
+    for (const side of [-1,1]) {
+      const cable = [[-10.7,1.35],[-4.95,7.5],[-2.55,4.57],[0,3.8],[2.55,4.57],[4.95,7.5],[10.7,1.35]];
+      for (let i = 0; i < cable.length - 1; i++) {
+        const [z0,y0] = cable[i], [z1,y1] = cable[i+1];
+        const length = Math.hypot(y1-y0,z1-z0);
+        const wire = mesh(GEO.box, mat('#ead6b7'), group,
+          x+side*2.54,(y0+y1)/2,z+(z0+z1)/2,0.14,length,0.14);
+        wire.rotation.x = Math.atan2(z1-z0,y1-y0); wire.castShadow = false;
+      }
+      for (const [dz,y] of [[-3.55,5.75],[-1.35,4.1],[1.35,4.1],[3.55,5.75]]) {
+        at(side*2.54,(y+2.05)/2,dz,0.09,y-2.05,0.09,'#ead6b7');
+      }
+    }
+  }
+  const sign = assets.landmarkSigns[kind].clone();
+  sign.position.set(x + (kind === 2 ? 5.5 : 0), kind === 0 ? 3.8 : kind === 1 ? 7.2 : 2.25,
+    z + (kind === 0 ? 9.86 : kind === 1 ? 9.42 : 9.7));
+  sign.castShadow = false;
+  group.add(sign);
+}
+
 function makeOuterCityAssets() {
   const street = canvasTex(256, 256, (g, w, h) => {
     const u = w / CITY_CHUNK;
@@ -1568,11 +1678,35 @@ function makeOuterCityAssets() {
   const uv = facadeBox.getAttribute('uv');
   for (let i = 8; i < 16; i++) uv.setXY(i, 0.01, 0.01);
   facadeBox.clearGroups();
+  const wedge = facadeBox.clone();
+  const corners = wedge.getAttribute('position');
+  for (let i = 0; i < corners.count; i++) {
+    if (corners.getZ(i) > 0) corners.setX(i, corners.getX(i) * 0.28);
+  }
+  wedge.computeVertexNormals();
+  const clockTex = canvasTex(128,128,(g,w,h) => {
+    g.clearRect(0,0,w,h);
+    g.translate(64,64);
+    g.fillStyle = '#f5e9d2'; g.strokeStyle = '#6c5960'; g.lineWidth = 5;
+    g.beginPath(); g.arc(0,0,57,0,2*PI); g.fill(); g.stroke();
+    for (let i = 0; i < 12; i++) {
+      g.save(); g.rotate(i * PI / 6);
+      g.fillStyle = '#735f5b'; g.fillRect(-2,-50,4,8);
+      g.restore();
+    }
+    g.strokeStyle = '#35546e'; g.lineWidth = 6; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-23,17); g.lineTo(0,0); g.lineTo(19,-32); g.stroke();
+  });
   return {
     street: new THREE.MeshPhongMaterial({map: street, shininess: 14}),
     facade: new THREE.MeshPhongMaterial({map: facade, shininess: 25}),
     props: new THREE.MeshPhongMaterial({shininess: 25}),
     facadeBox,
+    wedge,
+    clockFace: new THREE.PlaneGeometry(2.8, 2.8),
+    clockMaterial: new THREE.MeshBasicMaterial({map:clockTex, transparent:true}),
+    arch: new THREE.TorusGeometry(4.17,0.31,7,24,PI),
+    landmarkSigns: OUTER_LANDMARKS.map(({name,sign}) => harborSign(null,name,0,0,0,7.5,1.2,sign)),
     pavement: new THREE.PlaneGeometry(CITY_CHUNK, CITY_CHUNK),
   };
 }
@@ -1588,19 +1722,34 @@ function buildCityChunk(ix, iz) {
   pavement.position.set(30, 0.018, 30);
   pavement.receiveShadow = true;
   group.add(pavement);
-  const buildings = [], props = [], colliders = [], parks = [];
+  const buildings = [], props = [], colliders = [], parks = [], wedges = [], waterTanks = [];
+  const landmark = outerLandmarkFor(ix, iz);
   const palette = ['#8397bc','#d5ad95','#b28b91','#94afac','#d2c2a0','#a09cb7'];
   const neighborhood = Math.floor(random() * 4);
   const color = colors => colors[Math.floor(random() * colors.length)];
   const prop = (x, y, z, w, h, d, color) => props.push({ x, y, z, w, h, d, color });
+  const collider = (left, right, bottom, top, front, back) =>
+    colliders.push(addSolid(x+left, x+right, bottom, top, z+front, z+back));
+  const solidProp = (lx, ly, lz, w, h, d, color) => {
+    prop(lx, ly, lz, w, h, d, color);
+    collider(lx-w/2, lx+w/2, ly-h/2, ly+h/2, lz-d/2, lz+d/2);
+  };
   function building(bx, bz, w, d, h) {
     const shade = color(palette);
     buildings.push({x: bx, y: h / 2, z: bz, w, h, d, color: shade});
-    colliders.push(addSolid(x + bx - w / 2, x + bx + w / 2, 0, h, z + bz - d / 2, z + bz + d / 2));
+    collider(bx-w/2, bx+w/2, 0, h, bz-d/2, bz+d/2);
     prop(bx, h + 0.15, bz, w + 0.3, 0.3, d + 0.3, shade);
     if (h > 17) {
-      prop(bx - 1, h + 1, bz + 1, w * 0.43, 2, d * 0.47, '#697b96');
-      if (random() < 0.45) prop(bx - 1, h + 3.6, bz + 1, 0.28, 3.8, 0.28, '#ccdbe8');
+      if (random() < 0.45) {
+        const tx = bx - 1, tz = bz + 1;
+        for (const dx of [-0.85,0.85]) for (const dz of [-0.85,0.85])
+          prop(tx+dx,h+0.73,tz+dz,0.16,1.42,0.16,'#424a59');
+        waterTanks.push({x:tx,y:h+2.34,z:tz,w:2.8,h:2.30,d:2.8,color:'#91684f'});
+        waterTanks.push({x:tx,y:h+3.52,z:tz,w:3.04,h:0.24,d:3.04,color:'#555c6b'});
+      } else {
+        prop(bx - 1, h + 1, bz + 1, w * 0.43, 2, d * 0.47, '#697b96');
+        prop(bx - 1, h + 3.6, bz + 1, 0.28, 3.8, 0.28, '#ccdbe8');
+      }
     }
   }
   for (const bx of [15, 45]) for (const bz of [15, 45]) {
@@ -1608,6 +1757,10 @@ function buildCityChunk(ix, iz) {
     if (ix === 1 && iz === -3 && bx === 45 && bz === 45) {
       parks.push({x: bx - 3, z: bz});
       prop(bx - 5, 0.08, bz, 13, 0.08, 20, '#83ad80');
+      continue;
+    }
+    if (landmark && bx === landmark.x && bz === landmark.z) {
+      placeOuterLandmark({group,assets,prop,solidProp,wedges,collider}, landmark);
       continue;
     }
     if (random() < (neighborhood === 0 ? 0.52 : 0.14)) {
@@ -1649,11 +1802,13 @@ function buildCityChunk(ix, iz) {
     return batchMesh;
   };
   const skyline = batch(buildings, assets.facadeBox, assets.facade, true);
+  const landmarkSkyline = batch(wedges, assets.wedge, assets.facade, true);
   batch(props, GEO.box, assets.props, false);
+  batch(waterTanks, GEO.cyl, assets.props, false);
   world.add(group);
   const bounds = new THREE.Box3(new THREE.Vector3(x, 0, z),
     new THREE.Vector3(x + CITY_CHUNK, 53, z + CITY_CHUNK));
-  return { x, z, group, skyline, bounds, buildings, parks, colliders };
+  return { x, z, group, skyline, landmarkSkyline, bounds, buildings, parks, colliders, landmark };
 }
 
 function streamOuterCity(x, z) {
@@ -1697,6 +1852,7 @@ function updateCityVisibility() {
   for (const chunk of cityChunks.values()) {
     const nearby = chunk.bounds.distanceToPoint(cityShadowCenter) < 42;
     if (chunk.skyline) chunk.skyline.castShadow = nearby;
+    if (chunk.landmarkSkyline) chunk.landmarkSkyline.castShadow = nearby;
     chunk.group.visible = nearby || cityCameraFrustum.intersectsBox(chunk.bounds);
   }
 }
@@ -1926,7 +2082,7 @@ function addHarborStop(id, x, z, label, enter, y = 0) {
   ring.castShadow = false;
   const tile = mesh(GEO.cyl, mat('#319b9b'), world, x, y + 0.16, z, 2.3, 0.2, 2.3);
   tile.castShadow = false;
-  const stop = { id, x, y, z, label, enter, tile };
+  const stop = { id, x, y, z, label, enter, tile, ring };
   harbor.stops.push(stop);
   return stop;
 }
@@ -1962,6 +2118,26 @@ function addHarborPickup(id, x, y, z, color, pearl = false) {
 // The tower's two rooms and the roof are connected by clearly marked lift pads.
 const TOWER = { x: 92, z: -70, lab: 10.6, roof: 30.8, rooms: [], layers: [], rotor: null };
 const STARK_TOWER = { x: 74, z: -63, lab: 12, roof: 40, rooms: [], layers: [] };
+function makeCutawayRoom(x, y, z, halfX, halfZ, walls, roof = []) {
+  const faces = [[], [], [], []]; // east, west, south, north
+  for (const wall of walls) {
+    const dx = (wall.position.x - x) / halfX, dz = (wall.position.z - z) / halfZ;
+    faces[Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 0 : 1) : (dz > 0 ? 2 : 3)].push(wall);
+  }
+  return { x, y, z, halfX, halfZ, faces, roof };
+}
+function markLabLift(stop, upward) {
+  const color = upward ? '#4cc9f2' : '#f3b36e';
+  stop.tile.material = mat(color);
+  const parts = [stop.ring, stop.tile];
+  for (const side of [-1,1]) {
+    const stripe = brick(stop.x + side * 0.62, stop.y + 0.012, stop.z + 2.45,
+      0.16, 0.032, 2.7, color, { solid:false, studs:false });
+    stripe.castShadow = false;
+    parts.push(stripe);
+  }
+  return parts;
+}
 function buildAvengersTower() {
   const {x,z,lab,roof} = TOWER;
   const navy = '#263555', steel = '#a6b8d1', blue = '#426eaa', white = '#e5efff';
@@ -2023,18 +2199,24 @@ function buildAvengersTower() {
 
   addHarborStop('towerLab',x,z-4.8,'לעלות למעבדת החליפות 🛗',
     () => rideTowerLift(x,lab,z+3.4));
-  addHarborStop('towerRoof',x+4.1,z-2.6,'לעלות למנחת שעל הגג 🛗',
-    () => rideTowerLift(x,roof,z+1.5),lab);
-  addHarborStop('towerLobby',x-4.1,z-2.6,'לרדת ללובי 🛗',
-    () => rideTowerLift(x,0,z+2.9),lab);
-  addHarborStop('towerDown',x-4.1,z+4.2,'לרדת למעבדת החליפות 🛗',
+  const labLifts = [
+    ...markLabLift(addHarborStop('towerRoof',x+4.1,z-2.6,'לעלות למנחת שעל הגג 🛗',
+      () => rideTowerLift(x,roof,z+1.5),lab), true),
+    ...markLabLift(addHarborStop('towerLobby',x-4.1,z-2.6,'לרדת ללובי 🛗',
+      () => rideTowerLift(x,0,z+2.9),lab), false),
+  ];
+  const roofLift = addHarborStop('towerDown',x-4.1,z+4.2,'לרדת למעבדת החליפות 🛗',
     () => rideTowerLift(x,lab,z+3.4),roof);
+  crown.push(roofLift.ring, roofLift.tile);
   harborSign(world,'↑ למעבדה',x,2.7,z-5.9,3.9,0.83,'#263b6b');
   harborSign(world,'↑ לגג',x+4.1,lab+2.4,z-3.8,2.7,0.73,'#263b6b');
   harborSign(world,'↓ ללובי',x-4.1,lab+2.4,z-3.8,3.0,0.73,'#263b6b');
   harborSign(world,'↓ למעבדה',x-4.1,roof+1.72,z+5.58,3.2,0.8,'#263b6b');
-  TOWER.rooms = [{y:0,cut:[...middle,...crown],floorCover:lower.slice(3)}, {y:lab,cut:crown,floorCover:middle.slice(4)}];
-  TOWER.layers = [...lower,...middle,...crown];
+  TOWER.rooms = [
+    makeCutawayRoom(x, 0, z, 6.45, 6.56, lower, [...middle,...labLifts,...crown]),
+    makeCutawayRoom(x, lab, z, 6.45, 6.56, middle.slice(1), crown),
+  ];
+  TOWER.layers = [...lower,...middle,...labLifts,...crown];
   addGold('g7',x,roof,z);
   for (let i=0;i<8;i++) addStud(x,4+i*3.4,z+9.7,10,null,'tw'+i);
   studRow(x-2.4,z+5.6,x-2.4,z-3.1,5);
@@ -2044,8 +2226,11 @@ function buildStarkTower() {
   const bronze = '#8d644d', dark = '#263651', glass = '#486275';
   const gold = mat('#ffd391', false, { emissive: 0xb56325, emissiveIntensity: 0.72 });
   const lower = [], middle = [], crown = [];
-  const wall = (list, xx, y, zz, w, h, d, tint = glass) =>
-    list.push(brick(x + xx, y, z + zz, w, h, d, tint, { windows: h > 2, studs: false }));
+  const wall = (list, xx, y, zz, w, h, d, tint = glass) => {
+    const part = brick(x + xx, y, z + zz, w, h, d, tint, { windows: h > 2, studs: false });
+    list.push(part);
+    return part;
+  };
   for (const side of [-1, 1]) {
     wall(lower, side * 6.8, 0, 0, 0.6, lab, 14);
     wall(lower, side * 4.98, 0, 6.8, 4.2, lab, 0.6, bronze);
@@ -2054,7 +2239,7 @@ function buildStarkTower() {
   }
   wall(lower, 0, 0, -6.8, 14, lab, 0.6);
   wall(lower, 0, 5.6, 6.8, 5.8, lab - 5.6, 0.6, dark);
-  wall(middle, 0, lab - 0.45, -0.45, 12.5, 0.45, 12.6, bronze);
+  const labFloor = wall(middle, 0, lab - 0.45, -0.45, 12.5, 0.45, 12.6, bronze);
   wall(middle, 0, lab, 5.65, 12.5, 10, 0.6);
   wall(middle, 0, lab, -6.55, 12.5, 10, 0.6);
   wall(crown, 0, 22, -0.7, 12, 9, 12);
@@ -2089,21 +2274,24 @@ function buildStarkTower() {
   STARK_TOWER.labDisplay = [STARK_TOWER.rotor, suit, pedestal, labSign];
   addHarborStop('starkLab', x, z - 3.8, 'לעלות למעבדת סטארק 🛗',
     () => rideTowerLift(x, lab, z + 3.2, 'מעבדת סטארק'));
-  addHarborStop('starkRoof', x + 4, z - 2.4, 'לעלות לגג מגדל סטארק 🛗',
-    () => rideTowerLift(x, roof, z + 3.7, 'הגג של סטארק', PI), lab);
-  addHarborStop('starkLobby', x - 4, z - 2.4, 'לרדת ללובי סטארק 🛗',
-    () => rideTowerLift(x, 0, z + 3.2, 'לובי מגדל סטארק'), lab);
-  addHarborStop('starkDown', x - 3.7, z + 0.1, 'לרדת למעבדת סטארק 🛗',
+  const labLifts = [
+    ...markLabLift(addHarborStop('starkRoof', x + 4, z - 2.4, 'לעלות לגג מגדל סטארק 🛗',
+      () => rideTowerLift(x, roof, z + 3.7, 'הגג של סטארק', PI), lab), true),
+    ...markLabLift(addHarborStop('starkLobby', x - 4, z - 2.4, 'לרדת ללובי סטארק 🛗',
+      () => rideTowerLift(x, 0, z + 3.2, 'לובי מגדל סטארק'), lab), false),
+  ];
+  const roofLift = addHarborStop('starkDown', x - 3.7, z + 0.1, 'לרדת למעבדת סטארק 🛗',
     () => rideTowerLift(x, lab, z + 3.2, 'מעבדת סטארק'), roof);
+  crown.push(roofLift.ring, roofLift.tile);
   for (const [title, xx, yy, zz] of [
     ['↑ למעבדה',0,2.8,-5.9], ['↑ לגג',4,lab+2.25,-3.65],
     ['↓ ללובי',-4,lab+2.25,-3.65], ['↓ למעבדה',-3.7,roof+1.4,-1.25],
   ]) harborSign(world,title,x+xx,yy,z+zz,3.2,0.8,'#55374f');
   STARK_TOWER.rooms = [
-    {cut:[...middle,...crown], floorCover:lower.filter(part => part.position.z > z + 6)},
-    {cut:crown, floorCover:middle.filter(part => part.position.z > z + 5)},
+    makeCutawayRoom(x, 0, z, 6.45, 6.56, lower, [...middle,...labLifts,...crown]),
+    makeCutawayRoom(x, lab, z - 0.45, 5.6, 6, middle.filter(part => part !== labFloor), crown),
   ];
-  STARK_TOWER.layers = [...lower,...middle,...crown];
+  STARK_TOWER.layers = [...lower,...middle,...labLifts,...crown];
   STARK_TOWER.labDisplay.forEach(part => { part.visible = false; });
 }
 function towerTreasureStep() {
@@ -2137,7 +2325,7 @@ function updateTowerRoom(tower, labTop, labWidth) {
     : inLab && P.pos.y>=lab-0.22 && P.pos.y<labTop ? tower.rooms[1] : null;
   if (tower.lastRoom !== tower.room) {
     tower.layers.forEach(part=>{part.visible=true;});
-    if (tower.room) for (const part of [...tower.room.cut,...tower.room.floorCover]) part.visible=false;
+    if (tower.room) for (const part of tower.room.roof) part.visible=false;
     tower.lastRoom=tower.room;
   }
 }
@@ -2166,26 +2354,28 @@ function buildHarbor() {
   brick(-10, 0, 24, 0.35, 2.75, 0.35, '#876547');
 
   // A brick-built harbor diner with a patio and a tilting service bell.
-  const dinerRoof = [];
+  const dinerRoof = [], dinerWalls = [];
   brick(-58, 0.015, 50, 14, 0.13, 8, '#9dd5bc', { solid: false });
-  brick(-58, 0, 53.8, 14, 4.8, 0.4, '#ffe5ab');
+  dinerWalls.push(brick(-58, 0, 53.8, 14, 4.8, 0.4, '#ffe5ab'));
   for (const side of [-1, 1]) {
-    brick(-58 + side * 6.8, 0, 50, 0.42, 4.8, 8, '#ffe5ab');
-    brick(-58 + side * 4.22, 0, 46.02, 5.56, 4.8, 0.42, '#ffe5ab');
-    brick(-58 + side * 1.48, 0, 45.75, 0.29, 3.25, 0.46, '#287a8f');
+    dinerWalls.push(brick(-58 + side * 6.8, 0, 50, 0.42, 4.8, 8, '#ffe5ab'));
+    dinerWalls.push(brick(-58 + side * 4.22, 0, 46.02, 5.56, 4.8, 0.42, '#ffe5ab'));
+    dinerWalls.push(brick(-58 + side * 1.48, 0, 45.75, 0.29, 3.25, 0.46, '#287a8f'));
   }
   dinerRoof.push(brick(-58, 3.18, 46.02, 2.95, 1.62, 0.42, '#ffe5ab'));
   for (let i = 0; i < 4; i++) dinerRoof.push(brick(-58, 4.8 + i * 0.6, 50, 15 - i * 2, 0.6, 9 - i * 1.3, '#eb785c', { solid: false }));
-  indoorRooms.push({ x: -58, z: 50, halfX: 6.5, halfZ: 3.95, roof: dinerRoof });
   for (let i = 0; i < 6; i++) {
     dinerRoof.push(brick(-64.5 + i * 2.6, 3.2, 45.5, 2.6, 0.26, 1.8, i % 2 ? '#fff2b8' : '#f78059', { solid: false }));
   }
   for (const x of [-62.8, -53.2]) {
     for (const [z, angle] of [[45.94, PI / 2], [54.06, PI / 2]]) {
-      mesh(GEO.cyl, mat('#277587'), world, x, 2.6, z, 1.85, 0.25, 1.85).rotation.x = angle;
-      mesh(GEO.cyl, mat('#90e9f7', false, { emissive: 0x19485f }), world, x, 2.6, z + (z > 50 ? 0.17 : -0.17), 1.43, 0.18, 1.43).rotation.x = angle;
+      const rim = mesh(GEO.cyl, mat('#277587'), world, x, 2.6, z, 1.85, 0.25, 1.85);
+      const glass = mesh(GEO.cyl, mat('#90e9f7', false, { emissive: 0x19485f }), world, x, 2.6, z + (z > 50 ? 0.17 : -0.17), 1.43, 0.18, 1.43);
+      rim.rotation.x = glass.rotation.x = angle;
+      dinerWalls.push(rim, glass);
     }
   }
+  indoorRooms.push(makeCutawayRoom(-58, 0, 50, 6.5, 3.95, dinerWalls, dinerRoof));
   brick(-58, 0.025, 45.72, 2.5, 0.1, 1, '#287a8f', { solid: false });
   dinerRoof.push(harborSign(world, 'המזללה של קראב', -58, 5.05, 45.4, 10, 1.45, '#c14246'));
   dinerRoof.push(harborSign(world, 'המזללה של קראב', -58, 5.05, 54.6, 10, 1.45, '#c14246'));
@@ -2463,11 +2653,12 @@ function buildPlaygrounds() {
 
   // A walk-in theater with a removable roof and a playable shell on the stage.
   const { x, z } = theater;
+  const walls = [];
   brick(x, 0.02, z, 12.4, 0.1, 12, '#7f8ebf', { solid: false });
-  brick(x, 0, z - 5.8, 12.4, 4.4, 0.55, '#735bb0');
+  walls.push(brick(x, 0, z - 5.8, 12.4, 4.4, 0.55, '#735bb0'));
   for (const side of [-1, 1]) {
-    brick(x + side * 6, 0, z, 0.52, 4.4, 12, '#6854a0');
-    brick(x + side * 4.25, 0, z + 5.8, 3.5, 4.4, 0.52, '#8565ba');
+    walls.push(brick(x + side * 6, 0, z, 0.52, 4.4, 12, '#6854a0'));
+    walls.push(brick(x + side * 4.25, 0, z + 5.8, 3.5, 4.4, 0.52, '#8565ba'));
   }
   const roof = brick(x, 4.5, z, 12.9, 1, 12.6, '#b88dd7', { solid: false });
   brick(x, 0.02, z - 3, 9.8, 0.13, 4.5, '#d49ddf', { solid: false });
@@ -2482,14 +2673,14 @@ function buildPlaygrounds() {
     brick(x + dx, 0, z + dz, 2.15, 0.45, 0.76, '#fac281', { solid: false });
     brick(x + dx, 0.45, z + dz + 0.32, 2.15, 0.51, 0.22, '#ed945f', { solid: false });
   }
-  harborSign(world, 'תיאטרון הצדפים', x, 3.98, z + 6.18, 7.8, 1.35, '#563b86');
+  walls.push(harborSign(world, 'תיאטרון הצדפים', x, 3.98, z + 6.18, 7.8, 1.35, '#563b86'));
   addHarborStop('shellStage', x, z - 1.8, 'לנגן על הבמה 🎵', () => {
     theater.playing = 2.1;
     [523, 659, 784, 659, 880].forEach((note, i) => setTimeout(() => sfx(note, 0.29, 'sine', 0.075), i * 140));
     burstSparkle(x, 2, z - 3, 17, ['#fd97c9', '#99edff', '#fff4ae']);
     collectPostcard('postcardStage', x, 0.9, z - 2);
   });
-  indoorRooms.push({ x, z, halfX: 5.8, halfZ: 5.6, roof: [roof] });
+  indoorRooms.push(makeCutawayRoom(x, 0, z, 5.8, 5.6, walls, [roof]));
 }
 
 function updatePlaygrounds(dt) {
@@ -3553,7 +3744,8 @@ function updateBuddyBubble() {
   const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
   const margin = Math.min(145, innerWidth * 0.44);
   const narrow = innerWidth <= 510 && innerHeight > innerWidth;
-  const docked = Math.abs(v.z) > 1 || x < margin || x > innerWidth - margin ||
+  const roomDock = freeExplore && !!cameraRoom;
+  const docked = roomDock || Math.abs(v.z) > 1 || x < margin || x > innerWidth - margin ||
     y < (narrow ? innerHeight * 0.64 : Math.min(260, innerHeight * 0.44)) || y > innerHeight * 0.73;
   const showMarker = BUD.target && (!showSpeech || docked) && Math.abs(v.z) <= 1
     && x > 14 && x < innerWidth - 14 && y > 20 && y < innerHeight;
@@ -3565,13 +3757,14 @@ function updateBuddyBubble() {
   bubble.classList.toggle('hidden', !showSpeech);
   if (!showSpeech) return;
   bubble.classList.toggle('docked', docked);
+  bubble.classList.toggle('room-docked', roomDock);
   bubble.dataset.buddy = BUD.kind;
   const speaker = $('buddySpeaker'), speech = $('buddySpeech');
   const name = buddyName();
   if (speaker.textContent !== name) speaker.textContent = name;
   if (speech.textContent !== BUD.say) speech.textContent = BUD.say;
-  bubble.style.left = docked ? '50%' : x + 'px';
-  bubble.style.top = docked ? (narrow ? '66%' : '58%') : y + 'px';
+  bubble.style.left = roomDock ? 'auto' : docked ? '50%' : x + 'px';
+  bubble.style.top = roomDock ? '10px' : docked ? (narrow ? '66%' : '58%') : y + 'px';
 }
 function updateBubble() {
   const b = $('bubble');
@@ -3585,7 +3778,52 @@ function updateBubble() {
 }
 
 let indoorView = 0;
+let cameraRoom = null;
+const roomFill = new THREE.HemisphereLight('#cfe9ff', '#f4d6b8', 0);
+scene.add(roomFill);
+const exteriorCuts = new Set();
+const cameraSight = new THREE.Ray(), cameraBlock = new THREE.Box3(), cameraHit = new THREE.Vector3();
+const indoorTarget = new THREE.Vector3(), indoorChest = new THREE.Vector3();
 const shoreColor = new THREE.Color('#79d7e8'), islandSky = new THREE.Color('#8fd3ff');
+function updateCutawayWalls(room) {
+  for (const part of exteriorCuts) {
+    if (!room?.roof.includes(part)) part.visible = true;
+  }
+  exteriorCuts.clear();
+  if (room !== cameraRoom) {
+    document.body.classList.toggle('indoor-view', !!room);
+    for (const face of cameraRoom?.faces || []) for (const part of face) {
+      if (!room?.roof.includes(part)) part.visible = true;
+    }
+    cameraRoom = room;
+  }
+  if (!room) return;
+  const dx = Math.sin(camYaw), dz = Math.cos(camYaw);
+  const facingCamera = [dx, -dx, dz, -dz];
+  for (const [i, face] of room.faces.entries()) {
+    for (const part of face) part.visible = facingCamera[i] < 0.30;
+  }
+  // A neighboring building can still cross the sightline when orbiting a tower.
+  indoorChest.set(P.pos.x, P.pos.y + P.h * 0.62, P.pos.z);
+  for (const target of [camTarget, indoorChest]) {
+    const reach = cameraSight.direction.subVectors(target, camera.position).length();
+    cameraSight.origin.copy(camera.position);
+    cameraSight.direction.normalize();
+    const nearbyX = Math.max(target.x, camera.position.x), nearbyZ = Math.max(target.z, camera.position.z);
+    const lowX = Math.min(target.x, camera.position.x), lowZ = Math.min(target.z, camera.position.z);
+    for (const box of solids) {
+      if (box.maxY - box.minY < 2.5 || box.minX > nearbyX || box.maxX < lowX || box.minZ > nearbyZ || box.maxZ < lowZ) continue;
+      const part = solidMeshes.get(box);
+      if (!part?.visible) continue;
+      cameraBlock.min.set(box.minX, box.minY, box.minZ);
+      cameraBlock.max.set(box.maxX, box.maxY, box.maxZ);
+      if (cameraSight.intersectBox(cameraBlock, cameraHit) && cameraHit.distanceTo(camera.position) < reach - 0.2) {
+        part.visible = false;
+        exteriorCuts.add(part);
+      }
+    }
+  }
+}
 function updateCamera(dt) {
   const outer = freeExplore && outsideIsland(P.pos.x, P.pos.z);
   const coastal = outer ? 0 : clamp((-P.pos.x - 23) / 37, 0, 1);
@@ -3597,15 +3835,29 @@ function updateCamera(dt) {
   }
   if (Math.abs(camInput) > 0.01) { camYaw += camInput * dt * 2.2; lastCamInput = time; }
   if (Math.abs(camPitchInput) > 0.01) { camPitch = clamp(camPitch + camPitchInput * dt * 1.4, 0.08, 1.15); lastCamInput = time; }
-  const tgt = new THREE.Vector3(P.pos.x, P.pos.y + P.h * 0.75, P.pos.z);
-  camTarget.lerp(tgt, 1 - Math.exp(-dt * 10));
-  indoorView += ((TOWER.room || STARK_TOWER.room || indoorRooms.some(room => room.inside) ? 1 : 0) - indoorView) * (1 - Math.exp(-dt * 7));
-  const pitch = THREE.MathUtils.lerp(camPitch, 1.14, indoorView);
-  const d = THREE.MathUtils.lerp(camDist * camZoom, 5.8, indoorView);
+  const room = TOWER.room || STARK_TOWER.room || indoorRooms.find(room => room.inside) || null;
+  indoorView += ((room ? 1 : 0) - indoorView) * (1 - Math.exp(-dt * 7));
+  const portrait = camera.aspect < 0.92;
+  indoorTarget.set(P.pos.x, P.pos.y + P.h * 0.75, P.pos.z);
+  if (room) {
+    const blend = 0.49 * indoorView;
+    indoorTarget.x = THREE.MathUtils.lerp(indoorTarget.x, room.x, blend);
+    indoorTarget.y = THREE.MathUtils.lerp(indoorTarget.y, room.y + 1.15, blend);
+    indoorTarget.z = THREE.MathUtils.lerp(indoorTarget.z, room.z, blend);
+  }
+  camTarget.lerp(indoorTarget, 1 - Math.exp(-dt * 10));
+  const pitch = THREE.MathUtils.lerp(camPitch, clamp(camPitch + 0.53, 0.78, 1.10), indoorView);
+  const roomSpan = room ? Math.max(room.halfX, room.halfZ) : 6.45;
+  const wideDistance = (6 + roomSpan * 1.27) * (portrait ? 1.11 : 1) * clamp(camZoom, 0.87, 1.2);
+  const d = THREE.MathUtils.lerp(camDist * camZoom, wideDistance, indoorView);
+  const fov = THREE.MathUtils.lerp(58, portrait ? 72 : 64, indoorView);
+  if (Math.abs(camera.fov - fov) > 0.025) { camera.fov = fov; camera.updateProjectionMatrix(); }
   camera.position.set(camTarget.x + Math.sin(camYaw) * Math.cos(pitch) * d, camTarget.y + Math.sin(pitch) * d, camTarget.z + Math.cos(camYaw) * Math.cos(pitch) * d);
   if (camera.position.y < 0.6) camera.position.y = 0.6;
   camera.lookAt(camTarget);
   camera.updateMatrixWorld();
+  roomFill.intensity = indoorView * 0.26;
+  updateCutawayWalls(room);
   sun.position.set(P.pos.x + 30, P.pos.y + 60, P.pos.z + 25); sun.target.position.copy(P.pos);
 }
 
@@ -3647,6 +3899,12 @@ function drawOuterMini(ctx) {
     ctx.fillStyle = '#566075';
     for (const b of chunk.buildings) {
       ctx.fillRect(x(chunk.x + b.x - b.w / 2), z(chunk.z + b.z - b.d / 2), b.w * scale, b.d * scale);
+    }
+    if (chunk.landmark) {
+      const {kind, x: lx, z: lz} = chunk.landmark;
+      ctx.beginPath(); ctx.arc(x(chunk.x + lx), z(chunk.z + lz), 4.4, 0, 2 * PI);
+      ctx.fillStyle = OUTER_LANDMARKS[kind].color; ctx.fill();
+      ctx.strokeStyle = '#2f3d56'; ctx.lineWidth = 1.3; ctx.stroke();
     }
   }
   if (miniBg) ctx.drawImage(miniBg, x(-120), z(-120), 240 * scale, 240 * scale);
