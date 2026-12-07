@@ -436,6 +436,11 @@ function save() {
 }
 
 let audio;
+const soundSettings = GameTools.audioSettings();
+const padViewer = GameTools.gamepadView([
+  ['סטיק שמאלי / חיצים','תנועה'],['סטיק ימני ← / →','סיבוב מצלמה'],['A','קפיצה'],
+  ['X','דחיפה'],['Y','צורת הזהב'],['Menu','עצירה'],
+]);
 function enableAudio() {
   try {
     const Context = window.AudioContext || window.webkitAudioContext;
@@ -446,14 +451,14 @@ function enableAudio() {
   } catch {}
 }
 function note(hz, length = 0.14, offset = 0) {
-  if (!audio || audio.state !== 'running') return;
+  if (!audio || audio.state !== 'running' || soundSettings.level === 0) return;
   const at = audio.currentTime + offset;
   const osc = audio.createOscillator(), volume = audio.createGain();
   osc.type = 'triangle';
   osc.frequency.setValueAtTime(hz, at);
   volume.gain.setValueAtTime(0.048, at);
   volume.gain.exponentialRampToValueAtTime(0.001, at + length);
-  osc.connect(volume).connect(audio.destination);
+  osc.connect(volume).connect(soundSettings.output(audio));
   osc.start(at); osc.stop(at + length + 0.005);
 }
 function melody(notes) { notes.forEach((hz,i) => note(hz, 0.24, i * 0.084)); }
@@ -467,10 +472,7 @@ const menuButtons = ['play','greenCourse','blueCourse'];
 let touchX = 0, touchY = 0, touchBoost = false, touchJump = null, joyID = null;
 const keys = new Set();
 const movementCodes = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight','KeyR'];
-const controller = () => {
-  const pads = navigator.getGamepads?.() || [];
-  return Array.from(pads).find(p => p && p.connected !== false);
-};
+
 function announce(text, duration = 2.4) {
   $('notice').textContent = text;
   $('notice').hidden = false;
@@ -502,7 +504,8 @@ function menu(mode) {
   $('touch').hidden = !playing;
   $('hud').hidden = !playing;
   if (playing) return;
-  $('controls').hidden = mode !== 'menu';
+  $('controls').hidden = mode === 'finish';
+  $('windSound').open = mode === 'pause';
   $('greenCourse').hidden = $('blueCourse').hidden = mode !== 'menu';
   $('changeCourse').hidden = mode === 'menu';
   $('title').textContent = mode === 'finish' ? 'הגעתם לסיום!' : mode === 'pause' ? 'הפסקה קטנה' : 'מרוץ הרוח';
@@ -546,6 +549,8 @@ $('pause').onclick = () => menu('pause');
 $('superTouch').onclick = () => { superQueued = true; };
 
 addEventListener('keydown', event => {
+  if (event.target.closest?.('.gamepad-view') && ['Enter','Space','Tab'].includes(event.code)) return;
+  if (event.code === 'KeyM' && !event.repeat) soundSettings.toggleMute();
   if (movementCodes.includes(event.code) && state === 'play') event.preventDefault();
   if (event.code === 'Escape' && state === 'play') menu('pause');
   else if (event.code === 'Escape' && state === 'pause') play();
@@ -606,13 +611,20 @@ renderer.domElement.onpointermove = event => {
 renderer.domElement.onpointerup = renderer.domElement.onpointercancel = () => { drag = null; };
 
 function readControls(dt) {
-  const pad = controller();
+  const pad = GameTools.getGamepad();
+  padViewer.update(pad, state === 'play' || state === 'pause');
   const b = i => !!pad?.buttons?.[i]?.pressed;
   const axis = i => Math.abs(pad?.axes?.[i] || 0) > 0.17 ? pad.axes[i] : 0;
-  const a = b(0), start = b(9), up = b(12), down = b(13), superButton = b(3);
-  if (state === 'menu' && ((up && !previousPad.up) || (down && !previousPad.down))) {
-    menuChoice = (menuChoice + (up ? 2 : 1)) % menuButtons.length;
-    $(menuButtons[menuChoice]).focus({preventScroll:true});
+  const a = b(0), start = b(9), up = b(12), down = b(13), left = b(14), right = b(15), superButton = b(3);
+  const choices = state === 'menu' ? menuButtons : ['play','windVolume','changeCourse'];
+  if ((state === 'menu' || state === 'pause') && ((up && !previousPad.up) || (down && !previousPad.down))) {
+    menuChoice = (menuChoice + (up ? choices.length - 1 : 1)) % choices.length;
+    if (choices[menuChoice] === 'windVolume') $('windSound').open = true;
+    $(choices[menuChoice]).focus({preventScroll:true});
+  }
+  if (state === 'pause' && choices[menuChoice] === 'windVolume') {
+    if (left && !previousPad.left) soundSettings.adjust(-5);
+    if (right && !previousPad.right) soundSettings.adjust(5);
   }
   if (start && !previousPad.start) {
     if (state === 'play') menu('pause');
@@ -620,11 +632,12 @@ function readControls(dt) {
   }
   if (a && !previousPad.a) {
     if (state === 'play') jumpQueued = true;
-    else if (state === 'menu') $(menuButtons[menuChoice]).click();
-    else play();
+    else if (state === 'menu' || state === 'pause') {
+      if (choices[menuChoice] !== 'windVolume') $(choices[menuChoice]).click();
+    } else play();
   }
   if (state === 'play' && superButton && !previousPad.superButton) superQueued = true;
-  previousPad = {a,start,up,down,superButton};
+  previousPad = {a,start,up,down,left,right,superButton};
   const arrows = (a,b) => Number(keys.has(a) || keys.has(b));
   let x = arrows('KeyD','ArrowRight') - arrows('KeyA','ArrowLeft') + touchX + axis(0) + Number(b(15)) - Number(b(14));
   let z = arrows('KeyS','ArrowDown') - arrows('KeyW','ArrowUp') + touchY + axis(1) + Number(b(13)) - Number(b(12));

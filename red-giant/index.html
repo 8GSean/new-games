@@ -125,6 +125,7 @@
     #tNext{right:149px;bottom:46px;width:53px;height:53px}#joy{bottom:14px;width:108px;height:108px}#knob{left:24px;top:24px}
   }
 </style>
+<link rel="stylesheet" href="../game-tools.css">
 </head>
 <body>
 <div id="game"></div>
@@ -177,8 +178,14 @@
   <p>עקבו אחרי בובספוג לרובע הבועות. חפשו שלוש פנינים במזללה, באחו המדוזות ובלגונה. 🫧<br>התקרבו לאוצרות כדי לאסוף אותם. התקרבו למתקנים והם יפעלו מעצמם.<br>אפשר להיכנס למזללה ולתיאטרון, לעלות על הקרוסלה ולאסוף גלויות מהאי!</p>
   <p>צריכים רעיון? לחצו על ״עזרה״ ובובספוג יציע מה לנסות.</p>
   <div class="row"><button class="btn focusable" id="bStart">התחל לשחק</button></div>
-  <p class="keys">מקלדת: WASD/חיצים לזוז • רווח לקפוץ (להחזיק = לטוס) • E או J פעולה • Q/Tab דמות הבאה • C בחירת דמות • גרירת עכבר או Z/X מסובבים מצלמה • H הפעלה או הפסקה של ההדרכה • G בקשת עזרה</p>
-  <p class="keys">🎮 שלט: הסטיק השמאלי מזיז את הדמות, הימני מסובב את המצלמה • A לקפיצה • X לפעולה • LB/RB להחלפה מהירה • Y לבחירת דמות • כפתור התצוגה להדרכה • לחיצה על הסטיק הימני לבקשת עזרה • Start לעצירה</p>
+  <div class="game-settings">
+    <details><summary>איך משחקים</summary><p class="keys">מקלדת: WASD/חיצים לזוז • רווח לקפוץ (להחזיק = לטוס) • E או J פעולה • Q/Tab דמות הבאה • C בחירת דמות • גרירת עכבר או Z/X מסובבים מצלמה • H הפעלה או הפסקה של ההדרכה • G בקשת עזרה</p>
+  <p class="keys">🎮 שלט: הסטיק השמאלי מזיז את הדמות, הימני מסובב את המצלמה • A לקפיצה • X לפעולה • LB/RB להחלפה מהירה • Y לבחירת דמות • כפתור התצוגה להדרכה • לחיצה על הסטיק הימני לבקשת עזרה • Start לעצירה</p></details>
+    <details><summary>שמע</summary><div class="game-volume">
+      <label for="mainVolume"><span>עוצמת קול</span><output id="mainVolumeValue" for="mainVolume" dir="ltr">50%</output></label>
+      <input id="mainVolume" type="range" min="0" max="100" step="1" value="50" dir="ltr" data-game-volume="mainVolumeValue">
+    </div></details>
+  </div>
   <a class="menu-home" href="../index.html">לבחירת משחק</a>
 </div>
 
@@ -194,9 +201,14 @@
   <div class="row" style="flex-direction:column;align-items:center">
     <button class="btn green focusable" id="bResume">המשך</button>
     <button class="btn blue focusable" id="bPick2">החלף דמות</button>
-    <button class="btn gray focusable" id="bMute">צליל: פועל</button>
+    <div class="game-volume">
+      <label for="pauseVolume"><span>עוצמת קול</span><output id="pauseVolumeValue" for="pauseVolume" dir="ltr">50%</output></label>
+      <input id="pauseVolume" type="range" min="0" max="100" step="1" value="50" dir="ltr" data-game-volume="pauseVolumeValue" class="focusable">
+    </div>
     <button class="btn gray focusable" id="bReset">התחל מחדש</button>
   </div>
+  <details class="game-settings"><summary>איך משחקים</summary><p class="keys">מקלדת: WASD/חיצים לזוז • רווח לקפוץ (להחזיק = לטוס) • E או J פעולה • Q/Tab דמות הבאה • C בחירת דמות • גרירת עכבר או Z/X מסובבים מצלמה • H הפעלה או הפסקה של ההדרכה • G בקשת עזרה</p>
+  <p class="keys">🎮 שלט: הסטיק השמאלי מזיז את הדמות, הימני מסובב את המצלמה • A לקפיצה • X לפעולה • LB/RB להחלפה מהירה • Y לבחירת דמות • כפתור התצוגה להדרכה • לחיצה על הסטיק הימני לבקשת עזרה • Start לעצירה</p></details>
 </div>
 
 <div id="win" class="ov hidden">
@@ -207,6 +219,7 @@
 </div>
 
 <script src="three.min.js"></script>
+<script src="../game-tools.js"></script>
 <script>
 'use strict';
 // =====================================================================
@@ -2191,6 +2204,10 @@ let move = { x: 0, y: 0 }, camInput = 0, camPitchInput = 0;
 const touchMove = { x: 0, y: 0 }, touchHeld = {};
 addEventListener('keydown', e => {
   initAudio();
+  const target = e.target;
+  const nativeControl = target instanceof HTMLElement && target.matches('input, summary, a, button');
+  if (e.code !== 'Escape' && ((target.closest?.('.gamepad-view') && ['Enter','Space','Tab'].includes(e.code)) ||
+    (state !== 'play' && (e.code === 'Tab' || (nativeControl && (target.matches('input') || ['Enter','Space'].includes(e.code))))))) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   if (!keys[e.code]) { onKey(e.code); if (CODEMAP[e.code]) latch[CODEMAP[e.code]] = true; }
   keys[e.code] = true;
@@ -2200,9 +2217,9 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 let padPrev = {}, padOn = false;
 function readPad() {
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  let gp = null; for (const p of pads) if (p && p.connected !== false) { gp = p; break; }
-  if (!gp) return null;
+  const gp = GameTools.getGamepad();
+  padViewer.update(gp, state === 'play' || state === 'pause');
+  if (!gp) { padOn = false; padPrev = {}; return null; }
   padOn = true;
   const b = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
   const dz = v => Math.abs(v) < 0.18 ? 0 : v;
@@ -2285,14 +2302,20 @@ let touchMode = matchMedia('(pointer: coarse)').matches;
 })();
 
 // ---------------------------------------------------------------- audio
-let AC = null, muted = false;
-function initAudio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume(); }
+let AC = null;
+const soundSettings = GameTools.audioSettings();
+const padViewer = GameTools.gamepadView([
+  ['סטיק שמאלי / חיצים','תנועה'],['סטיק ימני','סיבוב והטיית מצלמה'],['A','קפיצה / טיסה'],
+  ['X / B','פעולה'],['Y','בחירת דמות'],['LB / LT · RB / RT','דמות קודמת / הבאה'],
+  ['View','הדרכה'],['R3','בקשת עזרה'],['Menu','עצירה'],
+]);
+function initAudio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); }
 function sfx(f, d, type, vol, slide) {
-  if (!AC || muted) return;
+  if (!AC || AC.state !== 'running' || soundSettings.level === 0) return;
   const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
   o.type = type || 'square'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + d);
   g.gain.setValueAtTime(vol || 0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + 0.02);
+  o.connect(g).connect(soundSettings.output(AC)); o.start(t); o.stop(t + d + 0.02);
 }
 function fanfare() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sfx(f, 0.22, 'square', 0.06), i * 130)); }
 let studCombo = 0, studComboT = 0;
@@ -2775,7 +2798,7 @@ function startPlay() {
 function showWin() { $('winStats').textContent = `אספת ${S.studs.toLocaleString('he-IL')} מטבעות לגו ועזרת לשני הענקים!`; show('win'); fanfare(); }
 function onKey(code) {
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'Tab'].includes(code)) keyUsed = true;
-  if (code === 'KeyM') { muted = !muted; $('bMute').textContent = muted ? 'צליל: כבוי' : 'צליל: פועל'; }
+  if (code === 'KeyM') soundSettings.toggleMute();
   if (state === 'play') {
     if (code === 'Escape' || code === 'KeyP') { $('pauseStats').innerHTML = `⭐ לבני זהב: ${S.gold.size}/13<br>🔴 ${S.setCount.coin}/20 • 🎈 ${S.setCount.balloon}/15 • 🐚 ${S.setCount.shell}/12<br>🫧 פניני הרובע: ${pearlTotal()}/3 • 💎 זכוכית ים: ${$('glassN').textContent}/18<br>🎟️ גלויות מהאי: ${countPostcards()} מתוך ${postcardIds.length}<br>מטבעות: ${S.studs.toLocaleString('he-IL')}<br>חלקים אדומים: ${S.redGiven}/5 • ירוקים: ${S.greenGiven}/5`; show('pause'); }
     if (code === 'KeyC') openPick();
@@ -2785,6 +2808,10 @@ function onKey(code) {
   }
   const f = focusables(); if (!f.length) return;
   const grid = state === 'pick';
+  if (f[focusIdx] === $('pauseVolume') && ['ArrowLeft','ArrowRight'].includes(code)) {
+    soundSettings.adjust(code === 'ArrowLeft' ? -5 : 5);
+    return;
+  }
   if (code === 'Escape' && (state === 'pause' || (state === 'pick' && started))) { show('play'); return; }
   if (code === 'ArrowLeft') setFocus(focusIdx + 1);          // RTL: left = next
   if (code === 'ArrowRight') setFocus(focusIdx - 1);
@@ -2797,7 +2824,6 @@ $('bStart').onclick = () => { initAudio(); openPick(); };
 $('bGo').onclick = startPlay;
 $('bResume').onclick = () => show('play');
 $('bPick2').onclick = openPick;
-$('bMute').onclick = () => onKey('KeyM');
 $('bReset').onclick = () => { if (confirm('להתחיל את כל המשחק מחדש? כל מה שנאסף יימחק.')) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } location.reload(); } };
 $('bKeep').onclick = () => show('play');
 $('bSwap').onclick = openPick;

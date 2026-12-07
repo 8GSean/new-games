@@ -66,6 +66,7 @@
   }
   @media(max-height:460px){#overlay{padding:12px}.panel{padding:17px}h1{font-size:40px}.panel p{margin:9px 0}.panel .controls{padding-top:8px}}
 </style>
+<link rel="stylesheet" href="../game-tools.css">
 </head>
 <body>
 <div id="world" aria-hidden="true"></div>
@@ -91,9 +92,18 @@
   <section class="panel">
     <h1 id="title">מרוץ הרוח</h1>
     <p id="description">רוצו עם ניצוץ הקיפוד דרך הגבעות הירוקות וחוף המפלים. אספו גבישים והפעילו את צורת הזהב!</p>
-    <p id="controls" class="controls">חיצים או WASD לזוז · רווח לקפיצה · Shift לדחיפה · R לצורת הזהב<br>
-      בשלט: סטיק או חיצים, A לקפיצה, X לדחיפה, Y לצורת הזהב<br>
-      במסך מגע: ג׳ויסטיק וכפתורים</p>
+    <div class="game-settings">
+      <details id="controls">
+        <summary>איך משחקים</summary>
+        <p>חיצים או WASD לזוז · רווח לקפיצה · Shift לדחיפה · R לצורת הזהב</p>
+        <p>בשלט: סטיק או חיצים, A לקפיצה, X לדחיפה, Y לצורת הזהב.</p>
+        <p>מצלמה: גרירת המסך או הזזה ימינה ושמאלה של הסטיק הימני.</p>
+      </details>
+      <details id="windSound"><summary>שמע</summary><div class="game-volume">
+      <label for="windVolume"><span>עוצמת קול</span><output id="windVolumeValue" for="windVolume" dir="ltr">50%</output></label>
+      <input id="windVolume" type="range" min="0" max="100" step="1" value="50" dir="ltr" data-game-volume="windVolumeValue">
+    </div></details>
+    </div>
     <div class="actions">
       <button id="play">להתחיל לרוץ</button>
       <button id="greenCourse" type="button">הגבעות הירוקות</button>
@@ -104,6 +114,7 @@
   </section>
 </div>
 <script src="../red-giant/three.min.js"></script>
+<script src="../game-tools.js"></script>
 <script src="./game.js"></script>
 </body>
 </html>
