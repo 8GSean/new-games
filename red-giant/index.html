@@ -119,9 +119,12 @@
   @media(max-width:560px) and (orientation:portrait){.explore-map-body{grid-template-columns:1fr;justify-items:center;gap:10px}
     #exploreMap{max-width:min(50vw,30dvh,230px)}#explorePlaces{width:100%}}
   @media(max-width:390px) and (orientation:portrait){
-    #exploreMap{max-width:min(44vw,25dvh)}
+    #mapMenu{padding:12px}
+    .explore-map-body{gap:8px;margin:8px 0}
+    #exploreMap{max-width:min(42vw,22dvh)}
     #explorePlaces{gap:6px}
-    #explorePlaces button{min-height:40px;padding:4px 7px;font-size:14px}}
+    #explorePlaces button{min-height:40px;padding:4px 7px;font-size:14px}
+    #bMapBack{margin-block:4px}}
   @media(max-height:470px) and (orientation:landscape){
     .explore-map-body{grid-template-columns:min(48dvh,28vw) minmax(0,1fr)}
     #explorePlaces{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -242,7 +245,7 @@
 
 <div id="mapMenu" class="ov hidden" aria-labelledby="mapTitle">
   <h2 id="mapTitle">מפת האי</h2>
-  <p>בחרו מקום כדי להגיע אליו, או חזרו לטיול.</p>
+  <p id="mapNote">בחרו מקום כדי להגיע אליו, או חזרו לטיול.</p>
   <div class="explore-map-body">
     <canvas id="exploreMap" width="300" height="300" role="img" aria-label="מפת האי עם מיקומכם והמקומות שאפשר לבקר בהם"></canvas>
     <div id="explorePlaces"></div>
@@ -804,6 +807,87 @@ function buildGreenHulk() {
   return { root, body, arms, elbows, legs, head, motion: 'greenHulk', h: 3.67, r: 0.94 };
 }
 
+let spiderFace, spiderEmblem, doomFace, doomCapeGeometry;
+function buildSpiderHero() {
+  const red = '#c82442', blue = '#283f91';
+  const face = spiderFace ||= headTex(red, g => {
+    g.strokeStyle = '#69263d'; g.lineWidth = 4;
+    for (const x of [-115, -72, -35, 0, 35, 72, 115]) {
+      g.beginPath(); g.moveTo(0, 8); g.lineTo(x, -116); g.moveTo(0, 8); g.lineTo(x, 112); g.stroke();
+    }
+    for (const y of [-87,-53,51,85]) {
+      g.beginPath(); g.moveTo(-125,y); g.quadraticCurveTo(0,y * 0.62,125,y); g.stroke();
+    }
+    for (const side of [-1, 1]) {
+      g.save(); g.scale(side,1);
+      g.beginPath(); g.moveTo(18,-22); g.quadraticCurveTo(48,-26,80,-53);
+      g.quadraticCurveTo(85,-5,59,18); g.quadraticCurveTo(25,30,18,-22);
+      g.lineWidth = 9; g.strokeStyle = '#15283c'; g.fillStyle = '#f4feff'; g.fill(); g.stroke();
+      g.restore();
+    }
+  });
+  const decal = spiderEmblem ||= canvasTex(128, 128, g => {
+    g.fillStyle = '#171d36'; g.strokeStyle = '#171d36'; g.lineWidth = 5;
+    g.beginPath(); g.ellipse(64,61,9,15,0,0,2*PI); g.fill();
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+      g.beginPath(); g.moveTo(64,51 + i * 6);
+      g.lineTo(64 + side * (17 + i * 3), 42 + i * 11);
+      g.lineTo(64 + side * (24 + i * 4), 49 + i * 15); g.stroke();
+    }
+  });
+  const m = minifig({legs:blue, hips:blue, feet:red, torso:red, arms:blue, hands:red,
+    headColor:red, face, decal, motion:'agile'});
+  const back = mesh(new THREE.PlaneGeometry(0.42, 0.56),
+    new THREE.MeshPhongMaterial({map: decal, transparent:true}), m.body, 0, 1.36, -0.19);
+  back.rotation.set(-0.065, PI, 0);
+  back.castShadow = false;
+  for (const [i, side] of [-1, 1].entries()) {
+    mesh(armorPlate, mat(red), m.arms[i], side * 0.075, -0.39, 0.016, 0.23, 0.23, 0.29);
+    mesh(armorPlate, mat(red), m.legs[i], 0, -0.54, 0.015, 0.35, 0.23, 0.43);
+    mesh(armorPlate, mat(blue), m.body, side * 0.22, 1.23, 0.106, 0.13, 0.37, 0.17).rotation.z = side * 0.12;
+  }
+  return m;
+}
+
+function buildDoom() {
+  const silver = '#a8b5bc', moss = '#395d4b', green = '#4b7956';
+  const face = doomFace ||= headTex(silver, g => {
+    g.fillStyle = '#657986';
+    g.beginPath(); g.moveTo(-79,-53); g.lineTo(-50,-82); g.lineTo(51,-82); g.lineTo(78,-53);
+    g.lineTo(57,71); g.lineTo(0,92); g.lineTo(-57,71); g.closePath(); g.fill();
+    g.fillStyle = '#d1dad6'; g.fillRect(-54,-39,108,74);
+    g.fillStyle = '#29434b'; g.fillRect(-45,-18,32,11); g.fillRect(13,-18,32,11);
+    g.fillStyle = '#ddf9ac'; g.fillRect(-38,-16,18,6); g.fillRect(20,-16,18,6);
+    g.fillStyle = '#3f545e'; g.fillRect(-28,26,56,22);
+    g.fillStyle = '#aebbbd';
+    for (const x of [-19,-7,7,19]) g.fillRect(x,29,3,15);
+  });
+  const m = minifig({legs:silver, feet:'#627b82', hips:moss, torso:green, arms:silver, hands:silver,
+    headColor:silver, face, motion:'armor'});
+  const cloth = mat(moss);
+  mesh(armorPlate, cloth, m.body, 0, 2.39, -0.08, 0.68, 0.19, 0.64);
+  mesh(armorPlate, cloth, m.body, 0, 2.13, -0.21, 0.62, 0.47, 0.33);
+  mesh(armorPlate, mat('#294937'), m.body, 0, 1.05, 0, 0.69, 0.13, 0.43);
+  const clasp = mat('#e3bd63');
+  mesh(armorPlate, clasp, m.body, 0, 1.06, 0.225, 0.15, 0.11, 0.045);
+  for (const [i, side] of [-1, 1].entries()) {
+    mesh(armorPlate, cloth, m.body, side * 0.277, 2.16, 0.015, 0.15, 0.45, 0.52);
+    mesh(GEO.stud, clasp, m.body, side * 0.21, 1.65, 0.184, 0.23, 0.28, 0.23).rotation.x = PI / 2;
+    mesh(armorPlate, mat('#76907f'), m.arms[i], side * 0.08, -0.32, 0.084, 0.18, 0.25, 0.17);
+  }
+  if (!doomCapeGeometry) {
+    const shape = new THREE.Shape();
+    shape.moveTo(-0.26, 0); shape.lineTo(0.26, 0);
+    shape.quadraticCurveTo(0.4, -0.7, 0.46, -1.52);
+    shape.quadraticCurveTo(0, -1.63, -0.46, -1.51);
+    shape.quadraticCurveTo(-0.4, -0.57, -0.26, 0);
+    doomCapeGeometry = new THREE.ShapeGeometry(shape);
+  }
+  m.cape = mesh(doomCapeGeometry, mat('#326042', false, { side:THREE.DoubleSide }), m.body, 0, 1.68, -0.19);
+  m.cape.rotation.x = 0.16;
+  return m;
+}
+
 let tonyFace;
 const CHARS = [
   { id: 'sponge', name: 'בובספוג', speed: 9, jump: 13, dbl: true, float: true, pow: '⏫ קפיצה כפולה • 🫧 ריחוף', build: buildSponge },
@@ -817,6 +901,12 @@ const CHARS = [
   { id: 'banner', name: 'ברוס באנר', speed: 9.8, jump: 12.5, shift: 'greenHulk', pow: '🟢 פעולה הופכת להאלק', build: buildBanner },
   { id: 'greenHulk', name: 'האלק', speed: 8.7, jump: 16, strong: true, shift: 'banner', pow: '💪 כוח וקפיצה גבוהה • פעולה חוזרת לברוס', build: buildGreenHulk },
 ];
+if (freeExplore) CHARS.push(
+  { id:'spider', name:'ספיידרמן', speed:11.5, jump:14, dbl:true, web:true,
+    pow:'🕸️ פעולה ליד בניין מושכת לגג • קפיצה כפולה', build:buildSpiderHero },
+  { id:'doom', name:'דוקטור דום', speed:9.2, jump:12.5, fly:true,
+    pow:'✨ החזיקו קפיצה כדי לרחף ולעוף', build:buildDoom },
+);
 const TONY_SUIT = iron({ motion: 'agile', legs: '#b3121b', feet: '#d4a017', hips: '#d4a017', torso: '#b3121b', arms: '#b3121b', hands: '#d4a017', headColor: '#b3121b', gold: '#d4a017' });
 
 // Clip-free pose blending keeps idle, walk, jump, and hover continuous.
@@ -905,6 +995,7 @@ function animateCharacter(model, dt, frame) {
     model.spongeShell.scale.set(1 + squash * 0.5, 1 - squash + Math.max(0, rise) * pose.air * 0.057, 1 + squash * 0.3);
     model.tie.rotation.x = -0.13 - 0.29 * pose.gait - 0.13 * idle;
   }
+  if (model.cape) model.cape.rotation.x = 0.16 + 0.40 * pose.gait + 0.72 * flying + idle * 0.06;
   blinkModel(model, frame.buddy ? 0.7 : 0);
   if (model.flames) model.flames.forEach((flame, i) => {
     flame.visible = flying > 0.12;
@@ -1188,6 +1279,7 @@ const CITY = {
   streets: [-104, -55, -6, 23, 55, 98],
   plaza: { name: 'כיכר טיימס', x: 74, z: 7, yaw: 0, color: '#ff8d45' },
   park: { name: 'סנטרל פארק', x: 75, z: 66, yaw: PI, color: '#a3f08b' },
+  gateway: { name: 'העיר שמעבר לאי', x: 113, z: -116, yaw: 0, color: '#8ee9df' },
   taxis: [],
   signs: [],
   ground: null,
@@ -1353,6 +1445,7 @@ function buildExploreCity() {
   mesh(GEO.cyl, mat('#d6e4eb'), world, 103, 47.5, -87, 0.3, 7, 0.3);
   cityBuilding(79, -112, 13, 9, 27, brickRed);
   cityBuilding(99, -112, 9, 8, 18, glass);
+  harborSign(world, '↑ העיר שמעבר לאי', 109, 3.45, -118.7, 6.1, 1.36, '#315b67');
 
   for (const [i, x] of [62, 72.6, 83.2, 102].entries()) {
     const h = 8.4 + (i % 3) * 1.6;
@@ -1416,6 +1509,195 @@ function updateExploreCity(dt) {
   }
   for (const [i, { trim, glow }] of CITY.signs.entries()) {
     trim.color.copy(glow).multiplyScalar(0.83 + Math.sin(time * 2.2 + i * 0.81) * 0.17);
+  }
+}
+
+// The island spans the four-by-four block of chunks around the origin.
+const CITY_CHUNK = 60;
+const cityChunks = new Map();
+const cityChunkRadius = compactDisplay ? 2 : 3;
+let cityChunkX = Infinity, cityChunkZ = Infinity;
+let outerCityAssets;
+const isIslandChunk = (ix, iz) => ix >= -2 && ix < 2 && iz >= -2 && iz < 2;
+function outsideIsland(x, z) {
+  return !isIslandChunk(Math.floor(x / CITY_CHUNK), Math.floor(z / CITY_CHUNK));
+}
+
+function cityChunkRandom(ix, iz) {
+  let seed = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ 0x008c43c1;
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let n = Math.imul(seed ^ (seed >>> 15), seed | 1);
+    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
+    return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeOuterCityAssets() {
+  const street = canvasTex(256, 256, (g, w, h) => {
+    const u = w / CITY_CHUNK;
+    g.scale(u, u);
+    g.fillStyle = '#acaeb8'; g.fillRect(0, 0, 60, 60);
+    g.fillStyle = '#434a5c';
+    for (const edge of [-4, 26, 56]) { g.fillRect(edge, 0, 8, 60); g.fillRect(0, edge, 60, 8); }
+    g.fillStyle = '#ece6dd';
+    for (const edge of [0, 30, 60]) {
+      for (const cross of [0, 30, 60]) for (let i = -3; i <= 3; i++) {
+        g.fillRect(cross + i, edge - 6, 0.48, 1.7);
+        g.fillRect(cross + i, edge + 4.3, 0.48, 1.7);
+        g.fillRect(cross - 6, edge + i, 1.7, 0.48);
+        g.fillRect(cross + 4.3, edge + i, 1.7, 0.48);
+      }
+    }
+    g.fillStyle = '#dfb268';
+    for (const edge of [0, 30, 59.8]) for (const start of [8, 14, 20, 38, 44, 50]) {
+      g.fillRect(edge, start, 0.19, 2.6); g.fillRect(start, edge, 2.6, 0.19);
+    }
+  });
+  const facade = canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#d6cfd0'; g.fillRect(0, 0, w, h);
+    for (let y = 4; y < 120; y += 13) for (let x = 10; x < 120; x += 22) {
+      g.fillStyle = '#394154'; g.fillRect(x, y, 13, 9);
+      g.fillStyle = ((x + y) % 7 < 2) ? '#ffe7a4' : '#859daf';
+      g.fillRect(x + 1, y + 1, 10, 6);
+      g.fillStyle = '#b1c4cb'; g.fillRect(x + 1, y + 1, 3, 6);
+    }
+  });
+  // One material shades the whole box. Roof UVs point at a plain texel.
+  const facadeBox = GEO.box.clone();
+  const uv = facadeBox.getAttribute('uv');
+  for (let i = 8; i < 16; i++) uv.setXY(i, 0.01, 0.01);
+  facadeBox.clearGroups();
+  return {
+    street: new THREE.MeshPhongMaterial({map: street, shininess: 14}),
+    facade: new THREE.MeshPhongMaterial({map: facade, shininess: 25}),
+    props: new THREE.MeshPhongMaterial({shininess: 25}),
+    facadeBox,
+    pavement: new THREE.PlaneGeometry(CITY_CHUNK, CITY_CHUNK),
+  };
+}
+
+function buildCityChunk(ix, iz) {
+  const assets = outerCityAssets ||= makeOuterCityAssets();
+  const x = ix * CITY_CHUNK, z = iz * CITY_CHUNK;
+  const random = cityChunkRandom(ix, iz);
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  const pavement = new THREE.Mesh(assets.pavement, assets.street);
+  pavement.rotation.x = -PI / 2;
+  pavement.position.set(30, 0.018, 30);
+  pavement.receiveShadow = true;
+  group.add(pavement);
+  const buildings = [], props = [], colliders = [], parks = [];
+  const palette = ['#8397bc','#d5ad95','#b28b91','#94afac','#d2c2a0','#a09cb7'];
+  const neighborhood = Math.floor(random() * 4);
+  const color = colors => colors[Math.floor(random() * colors.length)];
+  const prop = (x, y, z, w, h, d, color) => props.push({ x, y, z, w, h, d, color });
+  function building(bx, bz, w, d, h) {
+    const shade = color(palette);
+    buildings.push({x: bx, y: h / 2, z: bz, w, h, d, color: shade});
+    colliders.push(addSolid(x + bx - w / 2, x + bx + w / 2, 0, h, z + bz - d / 2, z + bz + d / 2));
+    prop(bx, h + 0.15, bz, w + 0.3, 0.3, d + 0.3, shade);
+    if (h > 17) {
+      prop(bx - 1, h + 1, bz + 1, w * 0.43, 2, d * 0.47, '#697b96');
+      if (random() < 0.45) prop(bx - 1, h + 3.6, bz + 1, 0.28, 3.8, 0.28, '#ccdbe8');
+    }
+  }
+  for (const bx of [15, 45]) for (const bz of [15, 45]) {
+    // Keep the outbound avenue open where the handmade city meets the grid.
+    if (ix === 1 && iz === -3 && bx === 45 && bz === 45) {
+      parks.push({x: bx - 3, z: bz});
+      prop(bx - 5, 0.08, bz, 13, 0.08, 20, '#83ad80');
+      continue;
+    }
+    if (random() < (neighborhood === 0 ? 0.52 : 0.14)) {
+      parks.push({x: bx, z: bz});
+      prop(bx, 0.08, bz, 23, 0.10, 23, color(['#7ea36d','#6eab81','#8cca86']));
+      prop(bx, 0.16, bz, 2.2, 0.05, 23, '#d8b98e');
+      prop(bx, 0.16, bz, 23, 0.05, 2.2, '#ddc4a0');
+      for (const dx of [-7, 7]) for (const dz of [-7, 7]) {
+        prop(bx + dx, 1.09, bz + dz, 0.48, 2.1, 0.48, '#816253');
+        prop(bx + dx, 2.62, bz + dz, 3.3, 1.9, 3.3, color(['#59965f','#40986f','#74a867']));
+        prop(bx + dx, 3.7, bz + dz, 2.1, 1, 2.1, '#89b471');
+      }
+      continue;
+    }
+    if (neighborhood === 1) {
+      for (const dx of [-6.1, 0, 6.1]) building(bx + dx, bz, 5.5, 9 + random() * 4, 8 + random() * 9);
+    } else {
+      const h = 13 + random() * (neighborhood === 2 ? 32 : 18);
+      building(bx - 3, bz - 2, 9 + random() * 4, 12 + random() * 5, h);
+      building(bx + 7, bz + 5, 5.5, 7, 6 + random() * 7);
+    }
+  }
+  for (const street of [5.8, 35.8, 54.2]) for (const side of [5.8, 54.2]) {
+    prop(street, 1.5, side, 0.24, 3, 0.24, '#394457');
+    prop(street, 3.1, side, 0.61, 0.28, 0.61, '#ffe0a4');
+  }
+  const matrix = new THREE.Matrix4(), tint = new THREE.Color();
+  const batch = (pieces, geometry, material, shadows) => {
+    if (!pieces.length) return;
+    const batchMesh = new THREE.InstancedMesh(geometry, material, pieces.length);
+    pieces.forEach((p, i) => {
+      matrix.makeScale(p.w, p.h, p.d).setPosition(p.x, p.y, p.z);
+      batchMesh.setMatrixAt(i, matrix);
+      batchMesh.setColorAt(i, tint.set(p.color));
+    });
+    batchMesh.castShadow = shadows; batchMesh.receiveShadow = true;
+    batchMesh.computeBoundingSphere?.();
+    group.add(batchMesh);
+    return batchMesh;
+  };
+  const skyline = batch(buildings, assets.facadeBox, assets.facade, true);
+  batch(props, GEO.box, assets.props, false);
+  world.add(group);
+  const bounds = new THREE.Box3(new THREE.Vector3(x, 0, z),
+    new THREE.Vector3(x + CITY_CHUNK, 53, z + CITY_CHUNK));
+  return { x, z, group, skyline, bounds, buildings, parks, colliders };
+}
+
+function streamOuterCity(x, z) {
+  const ix = Math.floor(x / CITY_CHUNK), iz = Math.floor(z / CITY_CHUNK);
+  if (ix === cityChunkX && iz === cityChunkZ) return;
+  cityChunkX = ix; cityChunkZ = iz;
+  const keep = new Set();
+  for (let dx = -cityChunkRadius; dx <= cityChunkRadius; dx++) {
+    for (let dz = -cityChunkRadius; dz <= cityChunkRadius; dz++) {
+      if (!isIslandChunk(ix + dx, iz + dz)) keep.add((ix + dx) + ',' + (iz + dz));
+    }
+  }
+  const removed = new Set();
+  for (const [key, chunk] of cityChunks) {
+    if (keep.has(key)) continue;
+    world.remove(chunk.group);
+    for (const node of chunk.group.children) if (node.isInstancedMesh) node.dispose?.();
+    for (const collider of chunk.colliders) removed.add(collider);
+    cityChunks.delete(key);
+  }
+  if (removed.size) {
+    let count = 0;
+    for (const collider of solids) if (!removed.has(collider)) solids[count++] = collider;
+    solids.length = count;
+  }
+  for (const key of keep) {
+    if (cityChunks.has(key)) continue;
+    const [x, z] = key.split(',').map(Number);
+    cityChunks.set(key, buildCityChunk(x, z));
+  }
+}
+
+const cityCameraFrustum = new THREE.Frustum();
+const cityProjection = new THREE.Matrix4(), cityShadowCenter = new THREE.Vector3();
+function updateCityVisibility() {
+  camera.updateMatrixWorld();
+  cityProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  cityCameraFrustum.setFromProjectionMatrix(cityProjection);
+  cityShadowCenter.copy(sun.target.position);
+  cityShadowCenter.y = 8;
+  for (const chunk of cityChunks.values()) {
+    const nearby = chunk.bounds.distanceToPoint(cityShadowCenter) < 42;
+    if (chunk.skyline) chunk.skyline.castShadow = nearby;
+    chunk.group.visible = nearby || cityCameraFrustum.intersectsBox(chunk.bounds);
   }
 }
 
@@ -1505,6 +1787,7 @@ function buildWorld() {
   if (freeExplore) buildExploreCity();
   else blds.forEach(b => brick(b[0], 0, b[1], b[2], b[4], b[3], b[5], { windows: true }));
   buildAvengersTower();
+  if (freeExplore) buildStarkTower();
   // stairs onto roof A (64,30 h8) and build-pile bridge to roof B (88,40 h8) -> gold 8
   for (let i = 0; i < 15; i++) brick(68.4, 0, 12.5 + i, 1.8, 8 / 15 * (i + 1), 1, i % 2 ? '#ffa94d' : '#ffc078');
   addPile('pBridge', 66, 8, 32, [[76, 7.6, 35, 16, 0.4, 12, '#ff6b6b']], null);
@@ -1678,6 +1961,7 @@ function addHarborPickup(id, x, y, z, color, pearl = false) {
 
 // The tower's two rooms and the roof are connected by clearly marked lift pads.
 const TOWER = { x: 92, z: -70, lab: 10.6, roof: 30.8, rooms: [], layers: [], rotor: null };
+const STARK_TOWER = { x: 74, z: -63, lab: 12, roof: 40, rooms: [], layers: [] };
 function buildAvengersTower() {
   const {x,z,lab,roof} = TOWER;
   const navy = '#263555', steel = '#a6b8d1', blue = '#426eaa', white = '#e5efff';
@@ -1755,6 +2039,73 @@ function buildAvengersTower() {
   for (let i=0;i<8;i++) addStud(x,4+i*3.4,z+9.7,10,null,'tw'+i);
   studRow(x-2.4,z+5.6,x-2.4,z-3.1,5);
 }
+function buildStarkTower() {
+  const { x, z, lab, roof } = STARK_TOWER;
+  const bronze = '#8d644d', dark = '#263651', glass = '#486275';
+  const gold = mat('#ffd391', false, { emissive: 0xb56325, emissiveIntensity: 0.72 });
+  const lower = [], middle = [], crown = [];
+  const wall = (list, xx, y, zz, w, h, d, tint = glass) =>
+    list.push(brick(x + xx, y, z + zz, w, h, d, tint, { windows: h > 2, studs: false }));
+  for (const side of [-1, 1]) {
+    wall(lower, side * 6.8, 0, 0, 0.6, lab, 14);
+    wall(lower, side * 4.98, 0, 6.8, 4.2, lab, 0.6, bronze);
+    lower.push(mesh(GEO.box, gold, world, x + side * 6.9, 6.3, z + 7.18, 0.18, 11.2, 0.18));
+    wall(middle, side * 5.9, lab, -0.45, 0.6, 10, 12, dark);
+  }
+  wall(lower, 0, 0, -6.8, 14, lab, 0.6);
+  wall(lower, 0, 5.6, 6.8, 5.8, lab - 5.6, 0.6, dark);
+  wall(middle, 0, lab - 0.45, -0.45, 12.5, 0.45, 12.6, bronze);
+  wall(middle, 0, lab, 5.65, 12.5, 10, 0.6);
+  wall(middle, 0, lab, -6.55, 12.5, 10, 0.6);
+  wall(crown, 0, 22, -0.7, 12, 9, 12);
+  wall(crown, 0, 31, -1.55, 10, 7.8, 10.3, dark);
+  wall(crown, 0, 38.8, 0.4, 12.4, 1.2, 13, bronze);
+  for (const side of [-1, 1]) {
+    crown.push(mesh(GEO.box, gold, world, x + side * 3.65, 31, z + 5.47, 0.23, 15, 0.2));
+    crown.push(mesh(GEO.box, gold, world, x + side * 5.9, roof + 0.12, z + 0.9, 0.22, 0.2, 11.2));
+  }
+  crown.push(harborSign(world, 'STARK', x, 36, z + 3.72, 9, 2.4, '#7b482e'));
+  crown.push(mesh(GEO.cyl, gold, world, x+2.9, roof + 2.4, z - 3.6, 0.26, 4.8, 0.26));
+  lower.push(harborSign(world, 'מגדל סטארק', x, 5.3, z + 7.12, 8, 1.4, '#55374f'));
+  brick(x, 0.014, z + 0.85, 12.7, 0.06, 11.2, '#435474', {solid:false});
+  for (const dx of [-4.5, 4.5]) {
+    brick(x + dx, 0, z + 1.8, 1.3, 0.85, 3.4, '#856e64', {studs:false});
+    mesh(GEO.box, gold, world, x + dx, 0.88, z + 1.8, 1.18, 0.07, 3.1);
+  }
+  STARK_TOWER.rotor = new THREE.Group();
+  STARK_TOWER.rotor.position.set(x, lab + 2.7, z - 3.35);
+  const reactor = mat('#99efff', false, { emissive: 0x3998ba });
+  mesh(GEO.sph, reactor, STARK_TOWER.rotor, 0, 0, 0, 1.6, 1.6, 1.6);
+  for (const rotation of [0, PI / 3, 2 * PI / 3]) {
+    mesh(new THREE.TorusGeometry(1.23, 0.055, 8, 26), gold, STARK_TOWER.rotor).rotation.x = rotation;
+  }
+  world.add(STARK_TOWER.rotor);
+  const suit = TONY_SUIT().root;
+  suit.position.set(x - 3.8, lab + 0.31, z - 3.9);
+  suit.rotation.y = 0.30;
+  const pedestal = brick(x - 3.8, lab, z - 3.9, 2.3, 0.31, 2, '#596b8e', {studs:false});
+  world.add(suit);
+  const labSign = harborSign(world, 'מעבדת סטארק', x, lab + 4.05, z - 6.19, 7.6, 1.6, '#4a425c');
+  STARK_TOWER.labDisplay = [STARK_TOWER.rotor, suit, pedestal, labSign];
+  addHarborStop('starkLab', x, z - 3.8, 'לעלות למעבדת סטארק 🛗',
+    () => rideTowerLift(x, lab, z + 3.2, 'מעבדת סטארק'));
+  addHarborStop('starkRoof', x + 4, z - 2.4, 'לעלות לגג מגדל סטארק 🛗',
+    () => rideTowerLift(x, roof, z + 3.7, 'הגג של סטארק', PI), lab);
+  addHarborStop('starkLobby', x - 4, z - 2.4, 'לרדת ללובי סטארק 🛗',
+    () => rideTowerLift(x, 0, z + 3.2, 'לובי מגדל סטארק'), lab);
+  addHarborStop('starkDown', x - 3.7, z + 0.1, 'לרדת למעבדת סטארק 🛗',
+    () => rideTowerLift(x, lab, z + 3.2, 'מעבדת סטארק'), roof);
+  for (const [title, xx, yy, zz] of [
+    ['↑ למעבדה',0,2.8,-5.9], ['↑ לגג',4,lab+2.25,-3.65],
+    ['↓ ללובי',-4,lab+2.25,-3.65], ['↓ למעבדה',-3.7,roof+1.4,-1.25],
+  ]) harborSign(world,title,x+xx,yy,z+zz,3.2,0.8,'#55374f');
+  STARK_TOWER.rooms = [
+    {cut:[...middle,...crown], floorCover:lower.filter(part => part.position.z > z + 6)},
+    {cut:crown, floorCover:middle.filter(part => part.position.z > z + 5)},
+  ];
+  STARK_TOWER.layers = [...lower,...middle,...crown];
+  STARK_TOWER.labDisplay.forEach(part => { part.visible = false; });
+}
 function towerTreasureStep() {
   const {x,z,lab,roof,room} = TOWER;
   if (P.pos.y > roof - 1) return {x,y:roof,z};
@@ -1765,6 +2116,7 @@ function towerTreasureStep() {
 }
 function rideTowerLift(x,y,z,name,yaw) {
   if (P.assembly) return;
+  clearWebZip();
   sfx(330,0.32,'sine',0.065,660);
   burstSparkle(P.pos.x,P.pos.y+1,P.pos.z,14,['#98ecff','#f4ffff']);
   P.pos.set(x,y,z); P.vel.set(0,0,0); P.prevY=y;
@@ -1773,19 +2125,28 @@ function rideTowerLift(x,y,z,name,yaw) {
   if (yaw !== undefined) { camYaw = yaw; P.yaw = yaw + PI; }
   BUD.sayT=0; BUD.adviceAt=time+2.5;
   updateTowerView(0);
-  indoorView=TOWER.room?1:0;
+  indoorView=TOWER.room || STARK_TOWER.room ? 1 : 0;
   burstSparkle(x,y+0.7,z,26,['#98ecff','#f4ffff','#8bbcff']);
   toast(name || (y===TOWER.roof?'מנחת המגדל ✨':y===TOWER.lab?'מעבדת החליפות':'לובי מגדל הנוקמים'));
 }
+function updateTowerRoom(tower, labTop, labWidth) {
+  const {x,z,lab} = tower;
+  const lobby = Math.abs(P.pos.x-x)<6.45 && Math.abs(P.pos.z-z)<6.56;
+  const inLab = Math.abs(P.pos.x-x)<labWidth && Math.abs(P.pos.z-z)<6.56;
+  tower.room = lobby && P.pos.y>=0 && P.pos.y<lab-0.22 ? tower.rooms[0]
+    : inLab && P.pos.y>=lab-0.22 && P.pos.y<labTop ? tower.rooms[1] : null;
+  if (tower.lastRoom !== tower.room) {
+    tower.layers.forEach(part=>{part.visible=true;});
+    if (tower.room) for (const part of [...tower.room.cut,...tower.room.floorCover]) part.visible=false;
+    tower.lastRoom=tower.room;
+  }
+}
 function updateTowerView(dt) {
-  const {x,z,lab,roof} = TOWER;
-  const inside = Math.abs(P.pos.x-x)<6.45 && Math.abs(P.pos.z-z)<6.56;
-  TOWER.room = inside && P.pos.y>=0 && P.pos.y<lab-0.22 ? TOWER.rooms[0]
-    : inside && P.pos.y>=lab-0.22 && P.pos.y<19.28 ? TOWER.rooms[1] : null;
-  if (TOWER.lastRoom !== TOWER.room) {
-    TOWER.layers.forEach(part=>{part.visible=true;});
-    if (TOWER.room) for (const part of [...TOWER.room.cut,...TOWER.room.floorCover]) part.visible=false;
-    TOWER.lastRoom=TOWER.room;
+  updateTowerRoom(TOWER, 19.28, 6.45);
+  if (freeExplore) {
+    updateTowerRoom(STARK_TOWER, 21.9, 5.6);
+    for (const part of STARK_TOWER.labDisplay) part.visible = STARK_TOWER.room === STARK_TOWER.rooms[1];
+    STARK_TOWER.rotor.rotation.y += dt * 0.84;
   }
   if (TOWER.rotor) {
     TOWER.rotor.visible=TOWER.room===TOWER.rooms[1];
@@ -2473,6 +2834,7 @@ const P = { ci: firstCharacter, c: CHARS[firstCharacter], m: null, pos: new THRE
   onGround: true, wasGround: true, jumps: 1, celebrate: 0, fuel: 100, armor: 0, assembly: null, flying: false, atkT: 0, safe: new THREE.Vector3(0, 0, 30) };
 function setCharacter(i, keepPos) {
   clearAssembly();
+  clearWebZip();
   const old = P.m; if (old) scene.remove(old.root);
   P.ci = (i + CHARS.length) % CHARS.length; P.c = CHARS[P.ci]; P.armor = 0;
   P.m = P.c.build(); scene.add(P.m.root);
@@ -2888,6 +3250,64 @@ function showHulkPulse(y,color='#9adcf6') {
   boosterRing.position.set(P.pos.x, y + 0.055, P.pos.z);
   boosterRingTime = 0.41;
 }
+const webZip = { target:null, remaining:0, line:null };
+function clearWebZip() {
+  webZip.target = null;
+  if (webZip.line) webZip.line.visible = false;
+}
+function beginWebZip() {
+  if (webZip.target) return;
+  const eye = new THREE.Vector3(P.pos.x, P.pos.y + P.h, P.pos.z);
+  const forwardX = -Math.sin(camYaw), forwardZ = -Math.cos(camYaw);
+  let best = null, bestScore = Infinity;
+  for (const roof of solids) {
+    const lift = roof.maxY - P.pos.y;
+    if (lift < 1.5 || lift > 27 || roof.maxX - roof.minX < 3 || roof.maxZ - roof.minZ < 3) continue;
+    const x = clamp(P.pos.x, roof.minX + 0.85, roof.maxX - 0.85);
+    const z = clamp(P.pos.z, roof.minZ + 0.85, roof.maxZ - 0.85);
+    const dx = x-P.pos.x, dz = z-P.pos.z, distance = Math.hypot(dx, dz);
+    if (distance > 23 || distance < 0.2) continue;
+    const score = distance + lift * 0.23 - (dx*forwardX + dz*forwardZ) * 0.42;
+    if (score >= bestScore) continue;
+    const y = roof.maxY + 0.55;
+    const above = new THREE.Vector3(eye.x, y + P.h, eye.z);
+    if (!clearPickupPath(eye, above.x, above.y, above.z) || !clearPickupPath(above, x, above.y, z)) continue;
+    if (solids.some(s => x + P.r > s.minX && x - P.r < s.maxX &&
+        z + P.r > s.minZ && z - P.r < s.maxZ && y < s.maxY && y + P.h > s.minY)) continue;
+    bestScore = score;
+    best = new THREE.Vector3(x,y,z);
+  }
+  if (!best) { toast('🕸️ התקרבו לבניין כדי להיתפס בגג.', 1.9); return; }
+  if (!webZip.line) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+    webZip.line = new THREE.Line(geometry, new THREE.LineBasicMaterial({color:'#effdff'}));
+    webZip.line.frustumCulled = false;
+    world.add(webZip.line);
+  }
+  webZip.target = best; webZip.remaining = 2.8;
+  sfx(760, 0.13, 'triangle', 0.065, 290);
+}
+function propelWebZip(dt) {
+  const goal = webZip.target;
+  webZip.remaining -= dt;
+  const height = goal.y - P.pos.y;
+  const dx = goal.x - P.pos.x, dz = goal.z - P.pos.z, distance = Math.hypot(dx,dz);
+  if (webZip.remaining <= 0 || (distance < 0.55 && height < 0.25)) { clearWebZip(); return; }
+  P.yaw = lerpAngle(P.yaw, Math.atan2(dx,dz), Math.min(1,dt*12));
+  // Climb clear of the façade before moving over the edge into the rooftop.
+  const factor = height > 0.14 || distance < 0.03 ? 0 : Math.min(14, distance / dt) / distance;
+  P.vel.set(dx*factor, Math.min(31, height / dt), dz*factor);
+}
+function updateWebLine() {
+  if (!webZip.target) return;
+  const line = webZip.line, coords = line.geometry.getAttribute('position');
+  line.position.set(P.pos.x + Math.cos(P.yaw)*0.32, P.pos.y + P.h*0.76, P.pos.z - Math.sin(P.yaw)*0.32);
+  coords.setXYZ(1, webZip.target.x - line.position.x, webZip.target.y - line.position.y,
+    webZip.target.z - line.position.z);
+  coords.needsUpdate = true;
+  line.visible = true;
+}
 function updatePlayer(dt) {
   const c = P.c;
   const xBefore = P.pos.x, zBefore = P.pos.z;
@@ -2923,10 +3343,13 @@ function updatePlayer(dt) {
   }
   P.vel.y -= 30 * dt;
   if (c.float && held.jump && P.vel.y < -2.5 && !P.onGround) P.vel.y = -2.5;
+  if (webZip.target && !locked) propelWebZip(dt);
   const incomingY = P.vel.y;
   P.prevY = P.pos.y; P.pos.addScaledVector(P.vel, dt);
   collideWorld(P);
-  P.pos.x = clamp(P.pos.x, -117, 117); P.pos.z = clamp(P.pos.z, -117, 117);
+  if (!freeExplore) {
+    P.pos.x = clamp(P.pos.x, -117, 117); P.pos.z = clamp(P.pos.z, -117, 117);
+  }
   if (P.pos.y > 95) { P.pos.y = 95; P.vel.y = Math.min(0, P.vel.y); }
   if (P.onGround) { P.jumps = 1; P.fuel = Math.min(100, P.fuel + 45 * dt); }
   // trampolines
@@ -2967,6 +3390,7 @@ function updatePlayer(dt) {
       else hint = 'בלוק כסוף כבד! רק דמות חזקה 💪 יכולה להזיז אותו (הלק באסטר, פטריק, מארק 34)';
     }
   } else if ((c.suit || c.shift) && pressed('act')) cycleArmor();
+  else if (c.web && !locked && pressed('act')) beginWebZip();
   // build progress UI
   const pile = it && it.kind === 'pile' ? it.o : null;
   piles.forEach(pl => { if (pl !== pile || (!held.act && nearbyTime < 0.25)) pl.progress = Math.max(0, pl.progress - dt * 0.8); });
@@ -2976,7 +3400,11 @@ function updatePlayer(dt) {
   if (!hint && P.assembly) hint = P.assembly.shift ? '💚 ברוס והאלק מחליפים צורה' : P.assembly.removing ? '⚡ מוציאים את טוני מהשריון' : '⚡ מחברים את חלקי השריון';
   if (!hint && !TOWER.room && Math.hypot(P.pos.x-TOWER.x,P.pos.z-TOWER.z)<15 && P.pos.y<2)
     hint = 'הדלת הדרומית פתוחה. היכנסו למגדל הנוקמים!';
+  if (!hint && freeExplore && !STARK_TOWER.room && P.pos.y < 2 &&
+      Math.hypot(P.pos.x - STARK_TOWER.x, P.pos.z - STARK_TOWER.z) < 11)
+    hint = 'היכנסו למגדל סטארק דרך הלובי.';
   if (!hint && (c.suit || c.shift)) hint = `לחצו ${actName()} כדי ${transformAction()}`;
+  if (!hint && c.web && !webZip.target) hint = `לחצו ${actName()} ליד בניין כדי להימשך לגג`;
   setHint(hint);
   // character switching
   if (pressed('next')) setCharacter(P.ci + 1, true);
@@ -3002,9 +3430,11 @@ function updatePlayer(dt) {
   P.celebrate = Math.max(0, P.celebrate - dt);
   animateCharacter(m, dt, {
     speed: velocity, ground: P.onGround, vy: P.vel.y, flight: P.flying && canFly(),
+    pointing: !!webZip.target,
     float: P.c.float && held.jump && P.vel.y < 0,
     building: !!pile && pile.progress > 0, cheer: P.celebrate > 0 && P.onGround && velocity < 1,
   });
+  updateWebLine();
   $('fuelWrap').style.visibility = canFly() ? 'visible' : 'hidden'; $('fuel').style.width = P.fuel + '%';
 }
 
@@ -3157,14 +3587,19 @@ function updateBubble() {
 let indoorView = 0;
 const shoreColor = new THREE.Color('#79d7e8'), islandSky = new THREE.Color('#8fd3ff');
 function updateCamera(dt) {
-  const coastal = clamp((-P.pos.x - 23) / 37, 0, 1);
+  const outer = freeExplore && outsideIsland(P.pos.x, P.pos.z);
+  const coastal = outer ? 0 : clamp((-P.pos.x - 23) / 37, 0, 1);
   scene.background.copy(islandSky).lerp(shoreColor, coastal);
   scene.fog.color.copy(scene.background);
+  if (freeExplore) {
+    scene.fog.far = compactDisplay ? 116 : 167;
+    scene.fog.near = outer ? 54 : 74;
+  }
   if (Math.abs(camInput) > 0.01) { camYaw += camInput * dt * 2.2; lastCamInput = time; }
   if (Math.abs(camPitchInput) > 0.01) { camPitch = clamp(camPitch + camPitchInput * dt * 1.4, 0.08, 1.15); lastCamInput = time; }
   const tgt = new THREE.Vector3(P.pos.x, P.pos.y + P.h * 0.75, P.pos.z);
   camTarget.lerp(tgt, 1 - Math.exp(-dt * 10));
-  indoorView += ((TOWER.room || indoorRooms.some(room => room.inside) ? 1 : 0) - indoorView) * (1 - Math.exp(-dt * 7));
+  indoorView += ((TOWER.room || STARK_TOWER.room || indoorRooms.some(room => room.inside) ? 1 : 0) - indoorView) * (1 - Math.exp(-dt * 7));
   const pitch = THREE.MathUtils.lerp(camPitch, 1.14, indoorView);
   const d = THREE.MathUtils.lerp(camDist * camZoom, 5.8, indoorView);
   camera.position.set(camTarget.x + Math.sin(camYaw) * Math.cos(pitch) * d, camTarget.y + Math.sin(pitch) * d, camTarget.z + Math.cos(camYaw) * Math.cos(pitch) * d);
@@ -3184,10 +3619,39 @@ const explorePlaces = [
   { name: 'תיאטרון הצדפים', x: theater.x, z: theater.z + 8, yaw: 0, color: '#ffa6df' },
   { name: 'קרוסלת האלמוגים', x: carousel.x + 1, z: carousel.z - 8, yaw: PI, color: '#ffb970' },
   { name: 'מגדל הנוקמים', x: TOWER.x, z: TOWER.z + 13, yaw: 0, color: '#9dbdff' },
+  { name: 'מגדל סטארק', x: STARK_TOWER.x, z: STARK_TOWER.z + 11.7, yaw: 0, color: '#ffd091' },
   CITY.plaza,
   CITY.park,
+  CITY.gateway,
 ];
 let miniBg = null, miniT = 0;
+function drawPlayerMapArrow(ctx, x, z) {
+  ctx.save(); ctx.translate(x, z); ctx.rotate(-P.yaw + PI);
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4.5, 5); ctx.lineTo(-4.5, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+function drawOuterMini(ctx) {
+  const scale = 150 / 108;
+  const x = value => 75 + (value - P.pos.x) * scale;
+  const z = value => 75 + (value - P.pos.z) * scale;
+  ctx.fillStyle = '#608b7c'; ctx.fillRect(0, 0, 150, 150);
+  for (const chunk of cityChunks.values()) {
+    const left = x(chunk.x), top = z(chunk.z), size = CITY_CHUNK * scale;
+    if (left > 150 || top > 150 || left + size < 0 || top + size < 0) continue;
+    ctx.drawImage(outerCityAssets.street.map.image, left, top, size, size);
+    ctx.fillStyle = '#718c70';
+    for (const park of chunk.parks) {
+      ctx.fillRect(x(chunk.x + park.x - 8), z(chunk.z + park.z - 8), 16 * scale, 16 * scale);
+    }
+    ctx.fillStyle = '#566075';
+    for (const b of chunk.buildings) {
+      ctx.fillRect(x(chunk.x + b.x - b.w / 2), z(chunk.z + b.z - b.d / 2), b.w * scale, b.d * scale);
+    }
+  }
+  if (miniBg) ctx.drawImage(miniBg, x(-120), z(-120), 240 * scale, 240 * scale);
+  drawPlayerMapArrow(ctx, 75, 75);
+}
 function drawMini(canvas = mini) {
   const mctx = canvas.getContext('2d');
   const scale = canvas.width / 150;
@@ -3208,6 +3672,10 @@ function drawMini(canvas = mini) {
     g.lineTo(X(lagoon.x), Z(lagoon.z)); g.stroke();
     g.fillStyle = 'rgba(40,40,60,0.55)';
     for (const so of solids) if (so.maxY > 2.5 && (so.maxX - so.minX) * (so.maxZ - so.minZ) > 4) g.fillRect(X(so.minX), Z(so.minZ), Math.max(1.5, (so.maxX - so.minX) * s), Math.max(1.5, (so.maxZ - so.minZ) * s));
+  }
+  if (freeExplore && canvas === mini && outsideIsland(P.pos.x, P.pos.z)) {
+    drawOuterMini(mctx);
+    return;
   }
   mctx.clearRect(0, 0, 150, 150); mctx.drawImage(miniBg, 0, 0);
   const dot = (x, z, c, r) => { mctx.fillStyle = c; mctx.beginPath(); mctx.arc(X(x), Z(z), r, 0, 7); mctx.fill(); };
@@ -3234,9 +3702,7 @@ function drawMini(canvas = mini) {
     mctx.strokeStyle = '#fff1a5'; mctx.lineWidth = 2; mctx.stroke();
   }
   for (const gi of giants) { dot(gi.x, gi.z, '#fff', 5); dot(gi.x, gi.z, gi.color === 'red' ? '#e53935' : '#43a047', 4); }
-  mctx.save(); mctx.translate(X(P.pos.x), Z(P.pos.z)); mctx.rotate(-P.yaw + PI);
-  mctx.fillStyle = '#fff'; mctx.strokeStyle = '#000'; mctx.lineWidth = 1.5;
-  mctx.beginPath(); mctx.moveTo(0, -6); mctx.lineTo(4.5, 5); mctx.lineTo(-4.5, 5); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.restore();
+  if (!freeExplore || !outsideIsland(P.pos.x, P.pos.z)) drawPlayerMapArrow(mctx, X(P.pos.x), Z(P.pos.z));
 }
 
 // ---------------------------------------------------------------- save / load
@@ -3292,11 +3758,15 @@ function renderGrid() {
 let started = false;
 function openPick() { pickSel = P.ci; show('pick'); setFocus(pickSel); }
 function openExploreMap() {
+  $('mapNote').textContent = outsideIsland(P.pos.x, P.pos.z)
+    ? 'אתם בעיר שמעבר לאי. בחרו יעד כדי לחזור לאי.'
+    : 'בחרו מקום כדי להגיע אליו, או חזרו לטיול.';
   show('mapMenu');
   drawMini($('exploreMap'));
 }
 function travelToPlace({ x, z, yaw }) {
   clearAssembly();
+  clearWebZip();
   P.pos.set(x, 0, z); P.vel.set(0, 0, 0); P.prevY = 0;
   P.onGround = P.wasGround = true; P.flying = false; P.jumps = 1;
   camYaw = yaw; P.yaw = yaw + PI;
@@ -3307,6 +3777,10 @@ function travelToPlace({ x, z, yaw }) {
   BUD.pos.copy(P.pos);
   BUD.sayT = 0;
   miniT = 0;
+  toastT = 0;
+  $('toast').classList.remove('show');
+  setHint('');
+  streamOuterCity(x, z);
   if (P.c.suit || P.c.shift) refreshPlayerArmor();
   show('play');
 }
@@ -3431,6 +3905,7 @@ for (const k in SETS) if (SETS[k].gold && S.setCount[k] >= SETS[k].total) addGol
 if (S.coinsGiven) addGold('gCoins', giants[0].x + 3, 0, giants[0].z + 5);
 $('studN').textContent = S.studs.toLocaleString('he-IL'); $('goldN').textContent = S.gold.size; updatePieceHud();
 pickSel = P.ci;
+if (freeExplore) streamOuterCity(CITY.plaza.x, CITY.plaza.z);
 try { makePortraits(); } catch (e) { console.warn(e); }
 
 let last = performance.now(), nextShadow = 0;
@@ -3439,7 +3914,9 @@ function frame(now) {
   readInput();
   if (freeExplore && (state === 'play' || state === 'menu')) updateExploreCity(dt);
   if (state === 'play') {
-    updatePlayer(dt); updateWorld(dt); updateBuddy(dt); updateCamera(dt); updateBuddyGuide();
+    updatePlayer(dt);
+    if (freeExplore) streamOuterCity(P.pos.x, P.pos.z);
+    updateWorld(dt); updateBuddy(dt); updateCamera(dt); updateBuddyGuide();
     miniT -= dt; if (miniT <= 0) { drawMini(); miniT = 0.1; }
   } else {
     // menu: slow orbit around the island
@@ -3457,6 +3934,7 @@ function frame(now) {
     for (const gi of giants) { gi.t += dt; gi.m.arms[1].rotation.x = -2.6 + Math.sin(gi.t * 5) * 0.4; }
   }
   updateBubble(); updateBuddyBubble();
+  if (freeExplore) updateCityVisibility();
   if (compactDisplay && now >= nextShadow) {
     renderer.shadowMap.needsUpdate = true;
     nextShadow = now + 65;
