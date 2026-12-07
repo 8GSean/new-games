@@ -390,7 +390,11 @@ function buildHulkbuster() {
   const deep = mat('#4c2035'), graphite = mat('#3b3444'), steel = mat('#8d8292');
   const light = mat('#b9fcff', false, { emissive: 0x3ca6c3, shininess: 130 });
   const rim = mat('#67d6ef', false, { emissive: 0x2488ad });
-  const plate = (m, p, x, y, z, w, h, d) => mesh(armorPlate, m, p, x,y,z,w,h,d);
+  const plate = (m, p, x, y, z, w, h, d) => {
+    const piece = mesh(armorPlate, m, p, x,y,z,w,h,d);
+    if ((m === red || m === gold || m === bright) && Math.max(w,h,d)>0.26) markPanel(piece);
+    return piece;
+  };
 
   plate(graphite, body, 0, 1.48, 0, 1.3, 0.62, 0.8);
   plate(deep, body, 0, 2.34, 0, 1.72, 1.28, 1.17);
@@ -455,14 +459,15 @@ function minifig(o) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const s = o.scale || 1; body.scale.set(s * (o.wide || 1), s, s * (o.wide || 1));
   const legs = [], arms = [];
+  const shell = piece => o.flames ? markPanel(piece) : piece;
   for (const side of [-1, 1]) {
     const p = new THREE.Group(); p.position.set(side * 0.18, 0.75, 0); body.add(p);
-    mesh(GEO.box, M(o.legs), p, 0, -0.33, 0, 0.34, 0.68, 0.42);
-    mesh(GEO.box, M(o.feet || o.legs), p, 0, -0.69, 0.04, 0.35, 0.12, 0.52);
+    shell(mesh(GEO.box, M(o.legs), p, 0, -0.33, 0, 0.34, 0.68, 0.42));
+    shell(mesh(GEO.box, M(o.feet || o.legs), p, 0, -0.69, 0.04, 0.35, 0.12, 0.52));
     legs.push(p);
   }
   mesh(GEO.box, M(o.hips || o.legs), body, 0, 0.83, 0, 0.72, 0.16, 0.44);
-  mesh(GEO.torso, M(o.torso), body, 0, 1.36, 0);
+  shell(mesh(GEO.torso, M(o.torso), body, 0, 1.36, 0));
   if (o.decal) {
     const d = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), new THREE.MeshPhongMaterial({ map: o.decal, transparent: true, shininess: 50 }));
     d.position.set(0, 1.36, 0.186); d.rotation.x = -0.065; body.add(d);
@@ -478,7 +483,7 @@ function minifig(o) {
   for (const side of [-1, 1]) {
     const p = new THREE.Group(); p.position.set(side * 0.33, 1.72, 0); body.add(p);
     const g = new THREE.Group(); const as = (o.armScale && o.armScale[side < 0 ? 0 : 1]) || 1; g.scale.setScalar(as); g.rotation.z = side * 0.12; p.add(g);
-    mesh(GEO.box, M(o.arms), g, side * 0.04, -0.26, 0, 0.2, 0.56, 0.26);
+    shell(mesh(GEO.box, M(o.arms), g, side * 0.04, -0.26, 0, 0.2, 0.56, 0.26));
     const hg = new THREE.Group(); hg.position.set(side * 0.06, -0.62, 0.02); hg.rotation.y = -2.43; g.add(hg);
     const h = mesh(GEO.hand, M(o.hands || '#ffd84d'), hg); h.rotation.x = PI / 2;
     if (o.pods) mesh(GEO.box, M(o.pods), p, side * 0.06, 0.04, -0.02, 0.24, 0.12, 0.3);
@@ -487,7 +492,7 @@ function minifig(o) {
   mesh(GEO.cyl, M(o.headColor), body, 0, 1.86, 0, 0.24, 0.08, 0.24);
   const faceMat = new THREE.MeshPhongMaterial({ map: o.face, shininess: 40 });
   const head = new THREE.Mesh(GEO.head, [faceMat, M(o.headColor), M(o.headColor)]);
-  head.position.y = 2.12; head.castShadow = true; body.add(head);
+  head.position.y = 2.12; head.castShadow = true; body.add(shell(head));
   if (o.hair) mesh(GEO.cyl, M(o.hair), body, 0, 2.37, -0.02, 0.6, 0.12, 0.6);
   else mesh(GEO.cyl, M(o.headColor), body, 0, 2.4, 0, 0.3, 0.1, 0.3);
   if (o.flames) {
@@ -500,7 +505,7 @@ function minifig(o) {
       mesh(GEO.box, trim, arm, side * 0.105, -0.18, 0.13, 0.16, 0.24, 0.12);
       mesh(GEO.box, M(o.arms), body, side * 0.18, 1.28, -0.22, 0.25, 0.55, 0.19);
       mesh(GEO.box, core, body, side * 0.18, 1.17, -0.326, 0.065, 0.23, 0.035);
-      const chest = mesh(armorPlate, trim, body, side * 0.15, 1.45, 0.173, 0.14, 0.27, 0.07);
+      const chest = markPanel(mesh(armorPlate, trim, body, side * 0.15, 1.45, 0.173, 0.14, 0.27, 0.07));
       chest.rotation.z = side * (o.motion === 'agile' ? -0.37 : -0.19);
       mesh(armorPlate, M(o.legs), arm, side * 0.11, 0.017, 0.024,
         o.motion === 'agile' ? 0.20 : 0.28, 0.21, 0.33);
@@ -677,6 +682,37 @@ const iron = o => {
   let face;
   return () => minifig({ ...o, face: face ||= FACES.helmet(o.headColor, o.gold), reactor: true, flames: true });
 };
+function markPanel(mesh) { mesh.userData.suitPanel = true; return mesh; }
+let bannerFace, greenHulkFace;
+function buildBanner() {
+  const skin = '#efba88';
+  const m = minifig({legs:'#48516e',feet:'#27394e',hips:'#303e58',torso:'#5a8d8a',arms:'#599693',
+    hands:skin,headColor:skin,hair:'#373346',motion:'runner',face:bannerFace ||= headTex(skin,g=>{
+      eyes(g,-37,-15,0.78); eyes(g,37,-15,0.78);
+      g.strokeStyle='#38475e'; g.lineWidth=5;
+      g.strokeRect(-56,-42,39,45); g.strokeRect(17,-42,39,45);
+      g.beginPath(); g.moveTo(-16,-21); g.lineTo(16,-21); g.stroke();
+      g.strokeStyle='#733c3d'; g.beginPath(); g.arc(0,20,27,0.18*PI,0.82*PI); g.stroke();
+    })});
+  mesh(armorPlate,mat('#d0ebdc'),m.body,0,1.39,0.181,0.24,0.33,0.033);
+  mesh(GEO.box,mat('#c7944f'),m.body,-0.17,1.55,0.203,0.11,0.12,0.028);
+  return m;
+}
+function buildGreenHulk() {
+  const skin = '#80be57', light = mat('#a6d56e'), dark = mat('#466f44'), pants = '#6c5088';
+  const m = minifig({scale:1.46,wide:1.28,armScale:[1.24,1.24],legs:pants,hips:'#513a6e',
+    feet:'#84bd5c',torso:skin,arms:skin,hands:'#91ca68',headColor:skin,hair:'#263b36',
+    motion:'heavy',face:greenHulkFace ||= FACES.giant(skin)});
+  for (const side of [-1,1]) {
+    const i = side===1?1:0;
+    mesh(armorPlate,light,m.body,side*0.16,1.51,0.168,0.255,0.27,0.12).rotation.z=side*0.12;
+    mesh(armorPlate,dark,m.arms[i],side*0.035,-0.43,-0.02,0.24,0.14,0.31);
+    mesh(armorPlate,light,m.legs[i],0,-0.60,0.04,0.34,0.22,0.47);
+  }
+  mesh(GEO.box,mat('#9979ad'),m.body,0,0.87,0.227,0.45,0.08,0.035);
+  return m;
+}
+
 let tonyFace;
 const CHARS = [
   { id: 'sponge', name: 'בובספוג', speed: 9, jump: 13, dbl: true, float: true, pow: '⏫ קפיצה כפולה • 🫧 ריחוף', build: buildSponge },
@@ -687,6 +723,8 @@ const CHARS = [
   { id: 'mk34', name: 'מארק 34', speed: 8.5, jump: 13, fly: true, strong: true, pow: '✈️ טס בלי הגבלה • 💪 חזק', build: iron({ motion: 'worker', armScale: [1, 1.7], legs: '#a8141c', feet: '#a8b0b8', hips: '#a8b0b8', torso: '#a8141c', arms: '#a8b0b8', hands: '#c3c9cf', headColor: '#a8141c', gold: '#b8c0c8' }) },
   { id: 'mk43', name: 'מארק 43', speed: 9.5, jump: 13.5, fly: true, flyFast: true, pow: '✈️ טס הכי מהר בלי הגבלה', build: iron({ motion: 'agile', legs: '#b0101a', feet: '#f0c040', hips: '#f0c040', torso: '#b0101a', arms: '#f0c040', hands: '#b0101a', headColor: '#b0101a', gold: '#f0c040' }) },
   { id: 'patrick', name: 'פטריק', speed: 8, jump: 12.5, strong: true, pow: '💪 חזק — מזיז בלוקים כסופים', build: buildPatrick },
+  { id: 'banner', name: 'ברוס באנר', speed: 9.8, jump: 12.5, shift: 'greenHulk', pow: '🟢 פעולה הופכת להאלק', build: buildBanner },
+  { id: 'greenHulk', name: 'האלק', speed: 8.7, jump: 16, strong: true, shift: 'banner', pow: '💪 כוח וקפיצה גבוהה • פעולה חוזרת לברוס', build: buildGreenHulk },
 ];
 const TONY_SUIT = iron({ motion: 'agile', legs: '#b3121b', feet: '#d4a017', hips: '#d4a017', torso: '#b3121b', arms: '#b3121b', hands: '#d4a017', headColor: '#b3121b', gold: '#d4a017' });
 
@@ -992,6 +1030,31 @@ function makeGiant(o) {
     g.beginPath(); for (let i = 0; i < 10; i++) { const a = -PI / 2 + i * PI / 5, r = i % 2 ? 40 : 95; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill();
   });
   const m = minifig({ unique: true, scale: 3.8, legs: o.dark, hips: o.dark, torso: o.main, arms: o.main, hands: o.light, headColor: o.main, face: FACES.giant(o.main), decal });
+  const red = o.color === 'red';
+  const trim = mat(red ? '#ffca55' : '#83ece4'), base = mat(red ? '#3d314c' : '#405c73');
+  const chest = mesh(armorPlate,base,m.body,0,1.51,0.194,0.44,0.41,0.12);
+  chest.rotation.z = PI/4;
+  const crest = mesh(armorPlate,trim,m.body,0,1.51,0.266,0.28,0.28,0.06);
+  crest.rotation.z = PI/4;
+  mesh(GEO.stud,mat('#fff6bf',false,{emissive:0x605438}),m.body,0,1.51,0.311,0.34,0.42,0.34).rotation.x=PI/2;
+  const bands = [];
+  for (const side of [-1,1]) {
+    const i = side===1?1:0;
+    mesh(armorPlate,base,m.arms[i],side*0.040,0,-0.012,0.25,0.18,0.28);
+    mesh(armorPlate,trim,m.arms[i],side*0.08,0.033,0.02,0.26,0.10,0.25);
+    bands.push(mesh(armorPlate,trim,m.arms[i],side*0.058,-0.49,0.025,0.25,0.11,0.28));
+    mesh(armorPlate,base,m.legs[i],0,-0.605,0.04,0.355,0.19,0.50);
+    mesh(GEO.box,trim,m.legs[i],0,-0.648,0.294,0.28,0.076,0.035);
+  }
+  if (red) {
+    mesh(armorPlate,base,m.head,0,0.21,0.02,0.62,0.105,0.54);
+    mesh(GEO.stud,trim,m.head,0,0.32,0.04,0.72,0.65,0.72);
+  } else {
+    const visor = mesh(armorPlate,base,m.head,-0.03,0.20,-0.01,0.61,0.103,0.50);
+    visor.rotation.z=-0.14;
+    mesh(GEO.stud,trim,m.head,0.17,0.24,0.04,0.56,0.45,0.56);
+  }
+  m.crest=crest; m.bands=bands;
   m.root.position.set(o.x, 0, o.z); m.root.rotation.y = o.yaw; world.add(m.root);
   addSolid(o.x - 1.6, o.x + 1.6, 0, 9.2, o.z - 1.2, o.z + 1.2);
   const gi = Object.assign({ m, t: 0, happy: 0, done: false, speech: '', speechT: 0, builtBricks: [] }, o);
@@ -2083,10 +2146,11 @@ function setCharacter(i, keepPos) {
   updateCamDist();
 }
 const ARMOR_NAMES = ['טוני סטארק','איירון מן','הלק באסטר'];
-const ARMOR_ACTIONS = ['להרכיב איירון מן','להרכיב הלק באסטר','לחזור לטוני'];
-const isHulk = () => P.c.id === 'hulk' || P.armor === 2;
+const ARMOR_ACTIONS = ['להרכיב איירון מן','להרכיב הלק באסטר','להסיר את השריון'];
+const isHulkbuster = () => P.c.id === 'hulk' || P.armor === 2;
 const canFly = () => P.c.fly || P.armor > 0;
-const canPushHeavy = () => P.c.strong || isHulk();
+const canPushHeavy = () => P.c.strong || isHulkbuster();
+const transformAction = () => P.c.suit ? ARMOR_ACTIONS[P.armor] : P.c.shift === 'greenHulk' ? 'להפוך להאלק' : 'לחזור לברוס';
 
 function refreshPlayerArmor() {
   const tony = P.c.suit;
@@ -2094,60 +2158,86 @@ function refreshPlayerArmor() {
   $('charPow').textContent = !tony ? P.c.pow : P.armor === 2 ? '🚀 טיסה גבוהה • 💪 כוח' :
     P.armor === 1 ? '🚀 החזיקו קפיצה כדי לטוס' : '⚡ שלוש צורות שריון';
   const button = $('bArmor');
-  button.classList.toggle('hidden',!tony);
-  button.textContent = P.assembly ? 'מרכיבים את החליפה…' : ARMOR_ACTIONS[P.armor];
+  button.classList.toggle('hidden',!tony && !P.c.shift);
+  button.textContent = P.assembly ? 'משתנים…' : transformAction();
   button.disabled = !!P.assembly;
 }
-
 function clearAssembly() {
   if (!P.assembly) return;
   scene.remove(P.assembly.preview);
   P.m.root.visible = true;
+  P.m.root.scale.setScalar(1);
   P.assembly = null;
 }
-
 function armorFits(model) {
   return !solids.some(s => P.pos.x+model.r>s.minX && P.pos.x-model.r<s.maxX
     && P.pos.z+model.r>s.minZ && P.pos.z-model.r<s.maxZ
     && P.pos.y+model.h>s.minY+0.05 && P.pos.y<s.maxY-0.055);
 }
 
+const assemblyRingGeometry = new THREE.TorusGeometry(1,0.031,7,36);
+const suitRing = new THREE.MeshBasicMaterial({color:'#84f4ff',transparent:true,opacity:0.72,depthWrite:false});
+const gammaRing = new THREE.MeshBasicMaterial({color:'#a7fa57',transparent:true,opacity:0.8,depthWrite:false});
 function cycleArmor() {
-  if (state !== 'play' || !P.c.suit || P.assembly) return;
-  if (!P.onGround) { toast('נחתו כדי להחליף חליפה. 🛬',2); return; }
-  const target = (P.armor+1)%ARMOR_NAMES.length;
-  const model = target === 2 ? buildHulkbuster() : target === 1 ? TONY_SUIT() : P.c.build();
-  if (!armorFits(model)) { toast('כאן צפוף מדי. נסו להרכיב את החליפה במקום פתוח. ✨',3); return; }
-  const preview = new THREE.Group(), parts = [];
-  model.root.updateMatrixWorld(true);
-  // Capture each visible part in model space. Its real geometry flies into place.
-  model.root.traverseVisible(node => {
-    if (!node.isMesh) return;
-    const panel = new THREE.Mesh(node.geometry,node.material);
-    node.matrixWorld.decompose(panel.position,panel.quaternion,panel.scale);
-    const home = panel.position.clone();
-    const order = clamp(home.y/model.h,0,1);
-    const angle = Math.atan2(home.x,home.z) + parts.length*0.31;
-    const distance = target===2 ? 4.6 : 3.1;
-    const offset = new THREE.Vector3(Math.sin(angle)*distance,1.7+order*1.3,Math.cos(angle)*distance);
-    panel.visible = false;
-    parts.push({panel,home,offset,delay:order*0.49 + (parts.length%5)*0.037});
-    preview.add(panel);
-  });
-  const ring = new THREE.Mesh(assemblyRingGeometry,assemblyRingMaterial);
-  ring.rotation.x = -PI/2;
-  preview.add(ring);
+  if (state !== 'play' || (!P.c.suit && !P.c.shift) || P.assembly) return;
+  if (!P.onGround) { toast('נחתו כדי להשתנות. 🛬',2); return; }
+  const shift = !!P.c.shift;
+  const index = shift ? CHARS.findIndex(c => c.id === P.c.shift) : P.ci;
+  const target = shift ? 0 : (P.armor+1)%ARMOR_NAMES.length;
+  const model = target === 2 ? buildHulkbuster() : target === 1 ? TONY_SUIT() : CHARS[index].build();
+  if (!armorFits(model)) { toast('כאן צפוף מדי. נסו במקום פתוח. ✨',3); return; }
+  const preview = new THREE.Group();
   preview.position.copy(P.pos);
   preview.rotation.y = P.yaw;
+  const ring = new THREE.Mesh(assemblyRingGeometry, shift ? gammaRing : suitRing);
+  ring.rotation.x = -PI/2;
+  preview.add(ring);
+  const removing = !shift && target === 0;
+  const parts = shift ? [] : suitPanels(removing ? P.m : model, preview, removing);
+  let innerSuit = null;
+  if (removing) {
+    // First open the outer shell to reveal Iron Man, then retract the inner suit.
+    P.m.root.visible = false;
+    innerSuit = TONY_SUIT();
+    const liner = suitPanels(innerSuit, preview, true);
+    for (const panel of parts) { panel.delay *= 0.40; panel.span = 0.32; }
+    for (const panel of liner) {
+      panel.delay = 0.52 + panel.delay*0.37;
+      panel.span = 0.23; panel.layer = 1; panel.panel.visible = false;
+    }
+    parts.push(...liner);
+    model.root.visible = false;
+    preview.add(innerSuit.root,model.root);
+  }
   scene.add(preview);
-  P.assembly = {target,model,preview,ring,parts,elapsed:0,seconds:target===2?1.72:1.26,beat:-1};
+  const seconds = removing ? 1.85 : shift ? 1.4 : target===2 ? 1.67 : 1.28;
+  P.assembly = {target,index,model,preview,ring,parts,shift,removing,innerSuit,elapsed:0,seconds,beat:-1};
   P.vel.x=P.vel.z=0;
   refreshPlayerArmor();
-  toast(target===0?'טוני יוצא מהחליפה':target===1?'שריון איירון מן בדרך!':'מרכיבים את הלק באסטר!',2.2);
+  toast(shift ? (P.c.shift === 'greenHulk' ? 'ברוס הופך להאלק! 💚' : 'האלק חוזר לברוס') :
+    removing ? 'פותחים את השריון' : target===1 ? 'איירון מן מתלבש!' : 'שריון הלק באסטר נסגר סביב איירון מן',2.2);
 }
 
-const assemblyRingGeometry = new THREE.TorusGeometry(1,0.037,7,36);
-const assemblyRingMaterial = new THREE.MeshBasicMaterial({color:'#84f4ff',transparent:true,opacity:0.8,depthWrite:false});
+function suitPanels(model, preview, removing) {
+  model.root.updateMatrixWorld(true);
+  const inverse = model.root.matrixWorld.clone().invert();
+  const parts = [];
+  model.root.traverseVisible(node => {
+    if (!node.isMesh || !node.userData.suitPanel) return;
+    const panel = new THREE.Mesh(node.geometry,node.material);
+    new THREE.Matrix4().multiplyMatrices(inverse,node.matrixWorld).decompose(panel.position,panel.quaternion,panel.scale);
+    const home = panel.position.clone();
+    const band = clamp(home.y/model.h,0,1);
+    const angle = Math.atan2(home.x,home.z) + (home.y > model.h * 0.83 ? 0.1 : (parts.length%3-1)*0.36);
+    const distance = model.h>3 ? 3.2 : 2.25;
+    const offset = new THREE.Vector3(Math.sin(angle)*distance,0.62+band*0.97,Math.cos(angle)*distance);
+    const delay = (removing ? 1-band : band)*0.47 + (parts.length%3)*0.025;
+    panel.visible = removing;
+    preview.add(panel);
+    parts.push({panel,home,offset,delay});
+  });
+  return parts;
+}
 function updateAssembly(dt) {
   const a = P.assembly;
   if (!a) return;
@@ -2156,28 +2246,47 @@ function updateAssembly(dt) {
   const beat = Math.floor(t*4.01);
   if (beat!==a.beat && beat<4) {
     a.beat=beat;
-    sfx([230,360,520,790][beat],0.16,'triangle',0.072,120);
+    sfx((a.shift ? [170,230,315,490] : a.removing ? [690,520,360,250] : [230,360,520,790])[beat],0.16,'triangle',0.072,120);
   }
   a.preview.position.copy(P.pos);
-  a.ring.position.y = 0.15 + Math.sin(t*PI)*a.model.h*0.73;
-  a.ring.scale.setScalar((a.target===2?2.37:1.4)+Math.sin(t*PI)*1.3);
-  for (const entry of a.parts) {
-    const phase = clamp((t-entry.delay)/0.48,0,1);
-    entry.panel.visible = phase>0;
-    entry.panel.position.copy(entry.home).addScaledVector(entry.offset,Math.pow(1-phase,3));
+  a.ring.position.y = 0.13 + t*a.model.h*0.95;
+  a.ring.scale.setScalar((a.target===2?1.87:1.14)+Math.sin(t*PI)*0.65);
+  if (a.shift) {
+    const height = THREE.MathUtils.lerp(P.m.h,a.model.h,t*t*(3-2*t));
+    if (t < 0.60) P.m.root.scale.setScalar(height/P.m.h);
+    else {
+      if (P.m.root.visible) {
+        P.m.root.visible = false;
+        a.preview.add(a.model.root);
+        burstSparkle(P.pos.x,P.pos.y+height*0.45,P.pos.z,18,['#9eed68','#d3ff99','#eefff0']);
+      }
+      a.model.root.scale.setScalar(height/a.model.h);
+    }
+    a.ring.rotation.z += dt*3;
   }
-  if (t>0.47) P.m.root.visible=false;
+  if (a.removing) {
+    a.innerSuit.root.visible = t < 0.52;
+    a.model.root.visible = t >= 0.52;
+  }
+  for (const {panel,home,offset,delay,span=0.43,layer=0} of a.parts) {
+    const phase = clamp((t-delay)/span,0,1);
+    panel.visible = a.removing ? phase<1 && (layer===0 || t>=0.52) : phase>0;
+    const distance = a.removing ? phase*phase : Math.pow(1-phase,3);
+    panel.position.copy(home).addScaledVector(offset,distance);
+  }
   if (t<1) return;
   clearAssembly();
   scene.remove(P.m.root);
-  P.m=a.model;
+  P.m=a.model; P.m.root.scale.setScalar(1); P.ci=a.index; P.c=CHARS[a.index];
   P.armor=a.target;
   P.h=P.m.h; P.r=P.m.r; P.fuel=100;
   scene.add(P.m.root);
   refreshPlayerArmor(); updateCamDist();
   showHulkPulse(P.pos.y);
-  burstSparkle(P.pos.x,P.pos.y+P.h*0.45,P.pos.z,a.target===2?41:24,['#a2efff','#fff0ab','#f36b45']);
+  burstSparkle(P.pos.x,P.pos.y+P.h*0.45,P.pos.z,a.target===2?33:21,
+    a.shift ? ['#b3ef64','#e8ffd4','#79d59a'] : ['#a2efff','#fff0ab','#f36b45']);
   if (a.target===2) sfx(140,0.35,'triangle',0.11,480);
+  if (a.shift) saveSoon();
 }
 
 function collideWorld(e) {
@@ -2436,7 +2545,8 @@ boosterRing.rotation.x = -PI / 2;
 boosterRing.castShadow = boosterRing.receiveShadow = false;
 boosterRing.visible = false;
 let boosterRingTime = 0;
-function showHulkPulse(y) {
+function showHulkPulse(y,color='#9adcf6') {
+  boosterRing.material.color.set(color);
   boosterRing.position.set(P.pos.x, y + 0.055, P.pos.z);
   boosterRingTime = 0.41;
 }
@@ -2444,7 +2554,7 @@ function updatePlayer(dt) {
   const c = P.c;
   const xBefore = P.pos.x, zBefore = P.pos.z;
   const startedGrounded = P.onGround;
-  const hulk = isHulk();
+  const hulk = isHulkbuster();
   // movement relative to camera
   const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = -fz, rz = fx;
   let mx = rx * move.x + fx * move.y, mz = rz * move.x + fz * move.y;
@@ -2515,17 +2625,17 @@ function updatePlayer(dt) {
       if (canPushHeavy()) { hint = 'התקרבו כדי להזיז את הבלוק 💪'; if (activate) pushSilver(it.o); }
       else hint = 'בלוק כסוף כבד! רק דמות חזקה 💪 יכולה להזיז אותו (הלק באסטר, פטריק, מארק 34)';
     }
-  } else if (c.suit && pressed('act')) cycleArmor();
+  } else if ((c.suit || c.shift) && pressed('act')) cycleArmor();
   // build progress UI
   const pile = it && it.kind === 'pile' ? it.o : null;
   piles.forEach(pl => { if (pl !== pile || (!held.act && nearbyTime < 0.25)) pl.progress = Math.max(0, pl.progress - dt * 0.8); });
   $('prog').classList.toggle('show', !!(pile && pile.progress > 0));
   if (pile) $('progIn').style.width = (pile.progress * 100) + '%';
   // hints near tall places
-  if (!hint && P.assembly) hint = '⚡ מחברים את חלקי השריון';
+  if (!hint && P.assembly) hint = P.assembly.shift ? '💚 ברוס והאלק מחליפים צורה' : P.assembly.removing ? '⚡ מוציאים את טוני מהשריון' : '⚡ מחברים את חלקי השריון';
   if (!hint && !TOWER.room && Math.hypot(P.pos.x-TOWER.x,P.pos.z-TOWER.z)<15 && P.pos.y<2)
     hint = 'הדלת הדרומית פתוחה. היכנסו למגדל הנוקמים!';
-  if (!hint && c.suit) hint = `לחצו ${actName()} כדי ${ARMOR_ACTIONS[P.armor]}`;
+  if (!hint && (c.suit || c.shift)) hint = `לחצו ${actName()} כדי ${transformAction()}`;
   setHint(hint);
   // character switching
   if (pressed('next')) setCharacter(P.ci + 1, true);
@@ -2534,8 +2644,8 @@ function updatePlayer(dt) {
   updatePlaygrounds(dt);
   updateTowerView(dt);
   updateAssembly(dt);
-  if (hulk && !startedGrounded && P.onGround && incomingY < -5) {
-    showHulkPulse(P.pos.y);
+  if ((hulk || c.id === 'greenHulk') && !startedGrounded && P.onGround && incomingY < -5) {
+    showHulkPulse(P.pos.y,hulk?'#9adcf6':'#a5ed74');
     sfx(112, 0.24, 'sine', 0.085, -55);
   }
   boosterRingTime = Math.max(0, boosterRingTime - dt);
@@ -2628,8 +2738,13 @@ function updateWorld(dt) {
     const d = Math.hypot(P.pos.x - gi.x, P.pos.z - gi.z);
     const m = gi.m;
     // wave hello, look toward the player
-    m.arms[1].rotation.z = 0; m.arms[1].rotation.x = d < 22 ? -2.6 + Math.sin(gi.t * 5) * 0.4 : Math.sin(gi.t) * 0.1;
-    m.arms[0].rotation.x = gi.happy > 0 ? -2.8 : Math.sin(gi.t + 1) * 0.1;
+    m.arms[1].rotation.z = d < 22 ? 0.22 + Math.sin(gi.t * 6) * 0.20 : 0.03;
+    m.arms[1].rotation.x = d < 22 ? -2.25 + Math.sin(gi.t * 5) * 0.35 : Math.sin(gi.t) * 0.1;
+    m.arms[0].rotation.x = gi.happy > 0 ? -2.35 + Math.sin(gi.t * 7) * 0.37 : Math.sin(gi.t + 1) * 0.1;
+    m.arms[0].rotation.z = gi.happy > 0 ? -0.32 : -0.03;
+    m.crest.rotation.z = PI/4 + Math.sin(gi.t*3)*0.10;
+    const crestSize = 1 + (d < 22 ? 0.09*Math.sin(gi.t*6) : 0) + gi.happy*0.20;
+    m.crest.scale.set(0.28*crestSize,0.28*crestSize,0.06);
     const look = d < 30 ? Math.atan2(P.pos.x - gi.x, P.pos.z - gi.z) - gi.yaw : 0;
     m.head.rotation.y = lerpAngle(m.head.rotation.y, clamp(((look + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI, -0.9, 0.9), dt * 3);
     gi.happy = Math.max(0, gi.happy - dt * 0.5);
@@ -2765,7 +2880,10 @@ function saveSoon() {
 let pickSel = 0, focusIdx = 0;
 function overlayEl() { return state === 'menu' ? $('menu') : state === 'pick' ? $('pick') : state === 'pause' ? $('pause') : state === 'win' ? $('win') : null; }
 function focusables() { const o = overlayEl(); return o ? [...o.querySelectorAll('.focusable')] : []; }
-function setFocus(i) { const f = focusables(); f.forEach(e => e.classList.remove('focus')); if (!f.length) return; focusIdx = (i + f.length) % f.length; if (padOn || keyUsed) f[focusIdx].classList.add('focus'); }
+function setFocus(i) { const f = focusables(); f.forEach(e => e.classList.remove('focus')); if (!f.length) return; focusIdx = (i + f.length) % f.length; if (padOn || keyUsed) {
+    f[focusIdx].classList.add('focus');
+    if (state === 'pick') f[focusIdx].scrollIntoView({block:'nearest'});
+  } }
 let keyUsed = false;
 function show(name) {
   ['menu', 'pick', 'pause', 'win'].forEach(n => $(n).classList.toggle('hidden', n !== name));
@@ -2815,10 +2933,10 @@ function onKey(code) {
   if (code === 'Escape' && (state === 'pause' || (state === 'pick' && started))) { show('play'); return; }
   if (code === 'ArrowLeft') setFocus(focusIdx + 1);          // RTL: left = next
   if (code === 'ArrowRight') setFocus(focusIdx - 1);
-  if (code === 'ArrowDown') setFocus(grid && focusIdx < 8 ? Math.min(focusIdx + 4, f.length - 1) : focusIdx + 1);
-  if (code === 'ArrowUp') setFocus(grid && focusIdx >= 4 ? (focusIdx === 8 ? 4 : focusIdx - 4) : focusIdx - 1);
-  if (grid && focusIdx < 8 && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(code)) { pickSel = focusIdx; renderGrid(); setFocus(focusIdx); }
-  if (code === 'Enter' || code === 'Space') { const el = f[focusIdx]; if (grid && focusIdx < 8) startPlay(); else el.click(); }
+  if (code === 'ArrowDown') setFocus(grid && focusIdx < CHARS.length ? Math.min(focusIdx + 4, CHARS.length) : focusIdx + 1);
+  if (code === 'ArrowUp') setFocus(grid && focusIdx >= 4 ? (focusIdx === CHARS.length ? Math.floor((CHARS.length - 1) / 4) * 4 : focusIdx - 4) : focusIdx - 1);
+  if (grid && focusIdx < CHARS.length && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(code)) { pickSel = focusIdx; renderGrid(); setFocus(focusIdx); }
+  if (code === 'Enter' || code === 'Space') { const el = f[focusIdx]; if (grid && focusIdx < CHARS.length) startPlay(); else el.click(); }
 }
 $('bStart').onclick = () => { initAudio(); openPick(); };
 $('bGo').onclick = startPlay;

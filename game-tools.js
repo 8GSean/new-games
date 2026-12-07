@@ -56,10 +56,10 @@ const GameTools = (() => {
   }
 
   const layout = [
-    ['A',125,64],['B',141,49],['X',109,49],['Y',125,35],
-    ['LB',23,15,'shoulder'],['RB',127,15,'shoulder'],['LT',26,4,'shoulder'],['RT',124,4,'shoulder'],
-    ['≡',65,32],['Ⅱ',85,32],['',30,40,'stick'],['',92,64,'stick'],
-    ['↑',53,48],['↓',53,74],['←',40,61],['→',66,61],['•',75,19],
+    ['A',130,62,'face'],['B',145,47,'face'],['X',115,47,'face'],['Y',130,32,'face'],
+    ['LB',34,19,'shoulder'],['RB',128,19,'shoulder'],['LT',30,7,'shoulder'],['RT',132,7,'shoulder'],
+    ['▱',67,37,'menu'],['≡',94,37,'menu'],['',32,45,'stick'],['',101,68,'stick'],
+    ['↑',57,57,'dpad'],['↓',57,79,'dpad'],['←',46,68,'dpad'],['→',68,68,'dpad'],['×',81,25,'guide'],
   ];
   function getGamepad() {
     try { return Array.from(navigator.getGamepads?.() || []).find(pad => pad && pad.connected !== false); } catch { return undefined; }
@@ -74,7 +74,8 @@ const GameTools = (() => {
       <button type="button" data-pad-minimize aria-expanded="true">🎮 שלט</button>
       <button type="button" data-pad-legend aria-expanded="false">מקשים</button>
     </div>
-    <div class="gamepad-layout" aria-hidden="true"><div class="gamepad-shell"></div></div>
+    <div class="gamepad-layout" aria-hidden="true"><div class="gamepad-grip left"></div><div class="gamepad-grip right"></div>
+      <div class="gamepad-shell"></div><div class="gamepad-cross"></div></div>
     <p class="gamepad-extra" hidden></p><dl class="gamepad-legend" hidden></dl>`;
     const diagram = panel.querySelector('.gamepad-layout');
     const extra = panel.querySelector('.gamepad-extra');
