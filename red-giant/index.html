@@ -105,6 +105,23 @@
   .row{display:flex;flex-wrap:wrap;justify-content:center}
   .keys{font-size:15px;opacity:.85}
   .menu-home{color:#fff1ba;font-weight:700;padding:7px 10px;text-underline-offset:3px}
+  .free-explore #counters,.free-explore #buddyHelp,.free-explore #pauseStats,.free-explore .adventure-only{display:none}
+  .free-explore #menu h1{color:#87f5d4;text-shadow:0 5px 0 #165751,0 0 26px #26d1b666}
+  #mapMenu{touch-action:pan-y}
+  .explore-map-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;width:min(680px,100%);align-items:center;margin:12px 0}
+  #exploreMap{width:100%;height:auto;border:2px solid #c9f9ec;border-radius:14px;box-sizing:border-box}
+  #explorePlaces{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #explorePlaces button{display:flex;align-items:center;gap:7px;min-height:44px;padding:6px 9px;text-align:start;
+    background:#203e52;color:#fff;border:1px solid #89c4c3;border-radius:9px;font:700 16px "Segoe UI",Arial;cursor:pointer}
+  #explorePlaces button:hover{background:#31596b}
+  #explorePlaces button::before{content:"";width:11px;height:11px;flex:none;background:var(--pin);border:1px solid #fff;border-radius:50%}
+  #bMapBack{font-size:18px;padding:8px 22px}
+  @media(max-width:560px) and (orientation:portrait){.explore-map-body{grid-template-columns:1fr;justify-items:center;gap:10px}
+    #exploreMap{max-width:min(50vw,30dvh,230px)}#explorePlaces{width:100%}}
+  @media(max-height:470px) and (orientation:landscape){
+    .explore-map-body{grid-template-columns:min(48dvh,28vw) minmax(0,1fr)}
+    #explorePlaces{grid-template-columns:repeat(3,minmax(0,1fr))}
+    #explorePlaces button{font-size:14px;padding:4px 7px}}
   @media (max-width:700px){#grid{grid-template-columns:repeat(4,1fr);gap:6px}.card img{height:auto}.card small{display:none}.card b{font-size:14px}
     .pill{font-size:16px;padding:3px 10px}#mini{width:96px;height:96px}#topBtns{top:112px}}
   @media(max-width:950px){#buddyHelp{top:76px;left:auto;right:12px;width:min(230px,58vw)}}
@@ -156,7 +173,7 @@
       <div><strong id="guideTitle" role="status"></strong><small id="guideDetail"></small></div>
     </div>
   </div>
-  <div id="topBtns"><button id="bSwap">החלף דמות</button><button id="bPause">עצירה</button></div>
+  <div id="topBtns"><button id="bMap" class="hidden" aria-keyshortcuts="H">מפת האי</button><button id="bSwap">החלף דמות</button><button id="bPause">עצירה</button></div>
   <div id="hint"></div>
   <div id="toast"></div>
   <div id="prog"><div id="progIn"></div></div>
@@ -179,14 +196,15 @@
 </div>
 
 <div id="menu" class="ov">
-  <h1>עולם הענק האדום</h1>
-  <p style="font-size:clamp(18px,3vw,26px)">לחקור, לאסוף ולבנות — עם הענק האדום והענק הירוק!</p>
-  <p>בובספוג מחכה לכם! לכו אחריו והוא יוביל אתכם לאוצרות באי.<br>התקרבו לאוצרות כדי לאסוף אותם. התקרבו למתקנים והם יפעלו מעצמם.<br>אפשר להיכנס למזללה ולתיאטרון, לעלות על הקרוסלה ולאסוף גלויות מהאי!</p>
-  <p>צריכים רעיון? לחצו על ״עזרה״ ובובספוג יציע מה לנסות.</p>
+  <h1 id="menuTitle">עולם הענק האדום</h1>
+  <p class="adventure-only" style="font-size:clamp(18px,3vw,26px)">לחקור, לאסוף ולבנות — עם הענק האדום והענק הירוק!</p>
+  <p class="adventure-only">בובספוג מחכה לכם! לכו אחריו והוא יוביל אתכם לאוצרות באי.<br>התקרבו לאוצרות כדי לאסוף אותם. התקרבו למתקנים והם יפעלו מעצמם.<br>אפשר להיכנס למזללה ולתיאטרון, לעלות על הקרוסלה ולאסוף גלויות מהאי!</p>
+  <p class="adventure-only">צריכים רעיון? לחצו על ״עזרה״ ובובספוג יציע מה לנסות.</p>
+  <p id="exploreIntro" class="hidden">טיילו באי בקצב שלכם. בקרו במזללה, נגנו בתיאטרון, עלו על הקרוסלה או טוסו מעל העיר.</p>
   <div class="row"><button class="btn focusable" id="bStart">התחל לשחק</button></div>
   <div class="game-settings">
-    <details><summary>איך משחקים</summary><p class="keys">מקלדת: WASD/חיצים לזוז • רווח לקפוץ (להחזיק = לטוס) • E או J פעולה • Q/Tab דמות הבאה • C בחירת דמות • גרירת עכבר או Z/X מסובבים מצלמה • H הפעלה או הפסקה של ההדרכה • G בקשת עזרה</p>
-  <p class="keys">🎮 שלט: הסטיק השמאלי מזיז את הדמות, הימני מסובב את המצלמה • A לקפיצה • X לפעולה • LB/RB להחלפה מהירה • Y לבחירת דמות • כפתור התצוגה להדרכה • לחיצה על הסטיק הימני לבקשת עזרה • Start לעצירה</p></details>
+    <details><summary>איך משחקים</summary><p class="keys">מקלדת: WASD/חיצים לזוז • רווח לקפוץ (להחזיק = לטוס) • E או J פעולה • Q/Tab דמות הבאה • C בחירת דמות • גרירת עכבר או Z/X מסובבים מצלמה<span data-mode-keyboard> • H הפעלה או הפסקה של ההדרכה • G בקשת עזרה</span></p>
+  <p class="keys">🎮 שלט: הסטיק השמאלי מזיז את הדמות, הימני מסובב את המצלמה • A לקפיצה • X לפעולה • LB/RB להחלפה מהירה • Y לבחירת דמות<span data-mode-gamepad> • כפתור התצוגה להדרכה • לחיצה על הסטיק הימני לבקשת עזרה</span> • Start לעצירה</p></details>
     <details><summary>שמע</summary><div class="game-volume">
       <label for="mainVolume"><span>עוצמת קול</span><output id="mainVolumeValue" for="mainVolume" dir="ltr">50%</output></label>
       <input id="mainVolume" type="range" min="0" max="100" step="1" value="50" dir="ltr" data-game-volume="mainVolumeValue">
@@ -212,9 +230,20 @@
       <input id="pauseVolume" type="range" min="0" max="100" step="1" value="50" dir="ltr" data-game-volume="pauseVolumeValue" class="focusable">
     </div>
     <button class="btn gray focusable" id="bReset">התחל מחדש</button>
+    <a id="bExploreHome" class="menu-home hidden" href="../index.html">לבחירת משחק</a>
   </div>
-  <details class="game-settings"><summary>איך משחקים</summary><p class="keys">מקלדת: WASD/חיצים לזוז • רווח לקפוץ (להחזיק = לטוס) • E או J פעולה • Q/Tab דמות הבאה • C בחירת דמות • גרירת עכבר או Z/X מסובבים מצלמה • H הפעלה או הפסקה של ההדרכה • G בקשת עזרה</p>
-  <p class="keys">🎮 שלט: הסטיק השמאלי מזיז את הדמות, הימני מסובב את המצלמה • A לקפיצה • X לפעולה • LB/RB להחלפה מהירה • Y לבחירת דמות • כפתור התצוגה להדרכה • לחיצה על הסטיק הימני לבקשת עזרה • Start לעצירה</p></details>
+  <details class="game-settings"><summary>איך משחקים</summary><p class="keys">מקלדת: WASD/חיצים לזוז • רווח לקפוץ (להחזיק = לטוס) • E או J פעולה • Q/Tab דמות הבאה • C בחירת דמות • גרירת עכבר או Z/X מסובבים מצלמה<span data-mode-keyboard> • H הפעלה או הפסקה של ההדרכה • G בקשת עזרה</span></p>
+  <p class="keys">🎮 שלט: הסטיק השמאלי מזיז את הדמות, הימני מסובב את המצלמה • A לקפיצה • X לפעולה • LB/RB להחלפה מהירה • Y לבחירת דמות<span data-mode-gamepad> • כפתור התצוגה להדרכה • לחיצה על הסטיק הימני לבקשת עזרה</span> • Start לעצירה</p></details>
+</div>
+
+<div id="mapMenu" class="ov hidden" aria-labelledby="mapTitle">
+  <h2 id="mapTitle">מפת האי</h2>
+  <p>בחרו מקום כדי להגיע אליו, או חזרו לטיול.</p>
+  <div class="explore-map-body">
+    <canvas id="exploreMap" width="300" height="300" role="img" aria-label="מפת האי עם מיקומכם והמקומות שאפשר לבקר בהם"></canvas>
+    <div id="explorePlaces"></div>
+  </div>
+  <div class="row"><button id="bMapBack" class="btn green focusable">חזרה לטיול</button></div>
 </div>
 
 <div id="win" class="ov hidden">
@@ -233,6 +262,7 @@
 // =====================================================================
 const PI = Math.PI, rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const $ = id => document.getElementById(id);
+const freeExplore = new URLSearchParams(location.search).get('mode') === 'explore';
 let seed = 4242; const srand = () => (seed = (seed * 16807) % 2147483647, (seed - 1) / 2147483646); const sr = (a, b) => a + srand() * (b - a);
 function lerpAngle(a, b, t) { let d = b - a; while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI; return a + d * t; }
 
@@ -907,7 +937,7 @@ const STUD_MAT = {
   1000: mat('#3d8bff', false, { shininess: 120, specular: 0xffffff, emissive: 0x15558f }),
 };
 function addStud(x, y, z, value = 10, vel = null, id = null) {
-  if (id && S.pickups.has(id)) return;
+  if (freeExplore || (id && S.pickups.has(id))) return;
   const m = new THREE.Mesh(GEO.coin, STUD_MAT[value]); m.position.set(x, y, z); m.scale.setScalar(1.19); m.castShadow = true; world.add(m);
   studs.push({ m, value, vel, baseY: y, id, t: Math.random() * 6, age: 0 });
 }
@@ -925,7 +955,7 @@ function makeGoldMesh() {
   return g;
 }
 function addGold(id, x, y, z, hidden) {
-  if (S.gold.has(id)) return null;
+  if (freeExplore || S.gold.has(id)) return null;
   const m = makeGoldMesh(); m.scale.setScalar(1.26); const glow=pickupGlow(m,'#ffd04b',0.15,3.7); m.position.set(x, y + 0.9, z); world.add(m);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.38, 40, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.18, depthWrite: false }));
   beam.position.set(x, y + 20, z); world.add(beam);
@@ -933,7 +963,7 @@ function addGold(id, x, y, z, hidden) {
   m.visible = beam.visible = !hidden; golds.push(o); return o;
 }
 function addPiece(id, color, x, y, z) {
-  if (S.pickups.has(id)) return;
+  if (freeExplore || S.pickups.has(id)) return;
   const g = new THREE.Group(); const c = color === 'red' ? '#ff3b30' : '#34c759';
   const pm = mat(c, false, { emissive: color === 'red' ? 0x87221d : 0x006731, shininess: 120 });
   mesh(GEO.box, pm, g, 0, 0, 0, 0.9, 0.55, 0.9);
@@ -945,6 +975,7 @@ function addPiece(id, color, x, y, z) {
   pieces.push({ id, color, m: g, glow, x, y: y + 1, z, t: Math.random() * 6 });
 }
 function addGift(id, x, y, z, color, contents) {
+  if (freeExplore) return;
   const g = new THREE.Group(); g.position.set(x, y, z); world.add(g);
   const opened = S.opened.has(id);
   mesh(GEO.box, mat(color), g, 0, 0.5, 0, 1.2, 1.0, 1.2);
@@ -985,6 +1016,11 @@ function finishPush(o, instant) {
 }
 // build pile: hold action to build target bricks
 function addPile(id, x, y, z, bricks, onBuilt) {
+  if (freeExplore) {
+    for (const b of bricks) brick(...b, { studs: false });
+    onBuilt?.(true);
+    return;
+  }
   const g = new THREE.Group(); g.position.set(x, y, z); world.add(g);
   const cols = ['#ff3b30', '#ffcc00', '#34c759', '#007aff', '#ff9500', '#af52de'];
   const bits = [];
@@ -1227,7 +1263,7 @@ const SETS = {
 const setItems = [];
 const BAL_COLS = ['#ff4d6d', '#ffd43b', '#4dabf7', '#69db7c', '#cc5de8', '#ff922b'];
 function addSetItem(type, id, x, y, z) {
-  if (S.pickups.has(id)) return;
+  if (freeExplore || S.pickups.has(id)) return;
   const g = new THREE.Group(); g.position.set(x, y, z); world.add(g);
   if (type === 'coin') {
     const cm = mat('#ff2d2d', false, { emissive: 0x972220, shininess: 140, specular: 0xffffff });
@@ -1269,7 +1305,7 @@ function countSets() {
 
 // ---------------------------------------------------------------- harbor treasure hunt
 const harbor = {
-  stops: [], pearls: [], glass: [], scenery: [], liftTime: 0,
+  stops: [], pearls: [], glass: [], scenery: [], liftTime: 0, mealReady: false,
   pearlIds: ['pearlDiner', 'pearlMeadow', 'pearlLagoon'],
 };
 const harborChimes = [
@@ -1324,7 +1360,7 @@ function harborJelly(x, y, z, color, size) {
 }
 
 function addHarborPickup(id, x, y, z, color, pearl = false) {
-  if (S.pickups.has(id)) return;
+  if (freeExplore || S.pickups.has(id)) return;
   const geometry = pearl ? GEO.sph : GEO.stud;
   const pickup = new THREE.Group(); pickup.position.set(x,y,z); world.add(pickup);
   const core = mesh(geometry,mat(color,false,{emissive:0x397a82,shininess:150}),pickup,
@@ -1512,11 +1548,18 @@ function buildHarbor() {
   }
   addHarborStop('dinerKitchen', -61.0, 50.45, 'להכין מנה 🍔', () => {
     if (S.pickups.has('postcardDiner')) { toast('🍔 המטבח מריח נהדר!'); return; }
-    S.pickups.add('dinerMeal'); saveSoon();
+    if (freeExplore) harbor.mealReady = true;
+    else { S.pickups.add('dinerMeal'); saveSoon(); }
     sfx(640, 0.22, 'triangle', 0.06, 890);
     toast('🍔 המנה מוכנה! קחו אותה לשולחן.');
   });
   addHarborStop('dinerTable', -55.25, 50.8, 'להגיש בשולחן 🍽️', () => {
+    if (freeExplore) {
+      toast(harbor.mealReady ? '🍽️ בתיאבון!' : '🍽️ ברוכים הבאים למזללה!');
+      if (harbor.mealReady) sfx(880, 0.2, 'triangle', 0.055, 1047);
+      harbor.mealReady = false;
+      return;
+    }
     if (S.pickups.has('postcardDiner')) { toast('🍽️ תודה על המנה!'); return; }
     if (!S.pickups.has('dinerMeal')) { toast('🍔 קודם מכינים מנה ליד הדלפק במטבח.'); return; }
     collectPostcard('postcardDiner', -54, 1.5, 50.8);
@@ -1527,7 +1570,8 @@ function buildHarbor() {
   harbor.scenery.push({ m: bell, x: -58, y: 1.3, z: 40.6, bell: true });
   addHarborStop('dinerBell', -58, 39.2, 'לצלצל בפעמון 🔔', () => {
     [784, 1047].forEach((note, i) => setTimeout(() => sfx(note, 0.22, 'sine', 0.08), i * 85));
-    awardHarborPearl('pearlDiner', -58, 1.4, 40.5);
+    if (freeExplore) burstSparkle(-58, 1.4, 40.5, 12, ['#fff7cd', '#9afadf']);
+    else awardHarborPearl('pearlDiner', -58, 1.4, 40.5);
   });
   for (const x of [-63.2, -52.8]) {
     mesh(GEO.cyl, mat('#876547'), world, x, 0.55, 42.1, 0.35, 1.1, 0.35);
@@ -1544,6 +1588,7 @@ function buildHarbor() {
     harborJelly(x - 3.3, 4.1, z + 5.2, ['#f287df', '#d0a7ff', '#85ebe4'][i], 0.68);
     const stop = addHarborStop(id, x, z, 'לנגן בפעמון המדוזה 🎵', () => {
       sfx(note, 0.48, 'sine', 0.12);
+      if (freeExplore) { burstSparkle(x, 2, z, 14, [color, '#fff4b1']); return; }
       if (S.pickups.has(id)) return;
       S.pickups.add(id);
       stop.tile.material = mat('#f8f0a8');
@@ -1700,7 +1745,7 @@ const countGates = () => bubbleGates.filter(gate => S.pickups.has(gate.id)).leng
 const countPostcards = () => postcardIds.filter(id => S.pickups.has(id)).length;
 
 function collectPostcard(id, x, y, z) {
-  if (S.pickups.has(id)) return;
+  if (freeExplore || S.pickups.has(id)) return;
   S.pickups.add(id); saveSoon();
   burstSparkle(x, y, z, 26);
   fanfare();
@@ -1787,7 +1832,7 @@ function updatePlaygrounds(dt) {
       gate.flash = 1;
       sfx(gate.note, 0.23, 'triangle', 0.065);
       burstSparkle(gate.x, 1.7, gate.z, 9, [gate.color, '#f8fbff']);
-      if (!S.pickups.has(gate.id)) {
+      if (!freeExplore && !S.pickups.has(gate.id)) {
         S.pickups.add(gate.id); saveSoon();
         if (countGates() === bubbleGates.length) collectPostcard('postcardGates', gate.x, 1.1, gate.z);
         else toast(`🫧 שערי בועות: ${countGates()} מתוך ${bubbleGates.length}`);
@@ -1811,7 +1856,7 @@ function updatePlaygrounds(dt) {
     P.pos.x = carousel.x + Math.cos(delta) * dx + Math.sin(delta) * dz;
     P.pos.z = carousel.z - Math.sin(delta) * dx + Math.cos(delta) * dz;
     P.pos.y = 0.41;
-    if (carousel.riding >= 1.65 && !S.pickups.has('postcardRide')) collectPostcard('postcardRide', P.pos.x, 1.35, P.pos.z);
+    if (!freeExplore && carousel.riding >= 1.65 && !S.pickups.has('postcardRide')) collectPostcard('postcardRide', P.pos.x, 1.35, P.pos.z);
   }
 
   theater.playing = Math.max(0, theater.playing - dt);
@@ -1867,7 +1912,7 @@ function nextPlaygroundTarget() {
 // =====================================================================
 //  BUDDY — SpongeBob follows you and helps collect (Patrick if you are SpongeBob)
 // =====================================================================
-const BUD = { m: null, kind: '', pos: new THREE.Vector3(2.5, 0, 33), yaw: PI, say: '', sayT: 0, target: null, step: null, stepT: 0, cheerT: 0, guide: true, waitT: 0, adviceAt: 0, adviceSeen: new Set() };
+const BUD = { m: null, kind: '', pos: new THREE.Vector3(2.5, 0, 33), yaw: PI, say: '', sayT: 0, target: null, step: null, stepT: 0, cheerT: 0, guide: !freeExplore, waitT: 0, adviceAt: 0, adviceSeen: new Set() };
 const buddyName = () => BUD.kind === 'sponge' ? 'בובספוג' : 'פטריק';
 const BUDDY_INVITATION = 'בואו אחריי! נחקור את האי ונמצא אוצרות ביחד.';
 let budBubble = null;
@@ -1879,7 +1924,7 @@ function setupBuddy() {
   BUD.m.root.scale.setScalar(0.8); scene.add(BUD.m.root);
   if (!budBubble) { budBubble = new THREE.Mesh(new THREE.SphereGeometry(1.25, 22, 16), new THREE.MeshPhongMaterial({ color: 0xbfefff, transparent: true, opacity: 0.22, shininess: 160, depthWrite: false })); scene.add(budBubble); }
   updateGuideButton();
-  if (started) buddySay(BUD.guide ? BUDDY_INVITATION : 'אני כאן! אפשר להפעיל את ההדרכה.', 4.5);
+  if (started && !freeExplore) buddySay(BUD.guide ? BUDDY_INVITATION : 'אני כאן! אפשר להפעיל את ההדרכה.', 4.5);
 }
 function buddySay(t, dur = 2.5) { BUD.say = t; BUD.sayT = dur; }
 
@@ -2349,8 +2394,8 @@ function readInput() {
       if (edge('a')) onKey('Enter');
       if (edge('back') || (edge('y') && state === 'pick')) onKey('Escape');
     } else if (edge('y')) openPick();
-    else if (edge('back')) toggleBuddyGuide();
-    else if (edge('r3')) askBuddy();
+    else if (edge('back')) onKey('KeyH');
+    else if (edge('r3') && !freeExplore) askBuddy();
     if (edge('start')) onKey('Escape');
     padPrev = gp;
   }
@@ -2402,7 +2447,8 @@ const soundSettings = GameTools.audioSettings();
 const padViewer = GameTools.gamepadView([
   ['סטיק שמאלי / חיצים','תנועה'],['סטיק ימני','סיבוב והטיית מצלמה'],['A','קפיצה / טיסה'],
   ['X / B','פעולה'],['Y','בחירת דמות'],['LB / LT · RB / RT','דמות קודמת / הבאה'],
-  ['View','הדרכה'],['R3','בקשת עזרה'],['Menu','עצירה'],
+  ...(freeExplore ? [['View','מפת האי']] : [['View','הדרכה'],['R3','בקשת עזרה']]),
+  ['Menu','עצירה'],
 ]);
 function initAudio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume().catch(() => {}); }
 function sfx(f, d, type, vol, slide) {
@@ -2737,7 +2783,10 @@ function updateWorld(dt) {
     m.root.position.y = gi.happy > 0 ? Math.abs(Math.sin(gi.t * 8)) * 1.2 * gi.happy : 0;
     m.body.rotation.z = Math.sin(gi.t * 2.5) * (0.018 + gi.happy * 0.08);
     m.head.rotation.z = -m.body.rotation.z * 0.55;
-    if (d < 8) giveToGiant(gi);
+    if (freeExplore) {
+      if (d < 9 && !gi.greeted) { talk(gi, 'שלום! איזה כיף שבאתם לטייל באי!', 3); gi.greeted = true; }
+      if (d > 14) gi.greeted = false;
+    } else if (d < 8) giveToGiant(gi);
     gi.speechT -= dt;
     for (const b of gi.builtBricks) { if (b.t > 0) { b.t -= dt; if (b.t <= 0) { b.m.visible = true; sfx(400 + Math.random() * 400, 0.06, 'square', 0.04); burstSparkle(b.m.position.x, b.m.position.y, b.m.position.z, 4); } } }
   }
@@ -2816,9 +2865,21 @@ function updateCamera(dt) {
 }
 
 // ---------------------------------------------------------------- minimap
-const mini = $('mini'), mctx = mini.getContext('2d');
+const mini = $('mini');
+const explorePlaces = [
+  { name: 'פארק הענקים', x: 0, z: 30, yaw: 0, color: '#ffd163' },
+  { name: 'המזללה של קראב', x: -58, z: 36, yaw: PI, color: '#ff8e82' },
+  { name: 'אחו המדוזות', x: -87, z: 28, yaw: PI, color: '#c69cff' },
+  { name: 'לגונת הבועות', x: lagoon.x, z: lagoon.z - 9, yaw: PI, color: '#53efff' },
+  { name: 'תיאטרון הצדפים', x: theater.x, z: theater.z + 8, yaw: 0, color: '#ffa6df' },
+  { name: 'קרוסלת האלמוגים', x: carousel.x + 1, z: carousel.z - 8, yaw: PI, color: '#ffb970' },
+  { name: 'מגדל הנוקמים', x: TOWER.x, z: TOWER.z + 13, yaw: 0, color: '#9dbdff' },
+];
 let miniBg = null, miniT = 0;
-function drawMini() {
+function drawMini(canvas = mini) {
+  const mctx = canvas.getContext('2d');
+  const scale = canvas.width / 150;
+  mctx.setTransform(scale, 0, 0, scale, 0, 0);
   const s = 150 / 240, X = x => (x + 120) * s, Z = z => (z + 120) * s;
   if (!miniBg) {
     miniBg = document.createElement('canvas'); miniBg.width = miniBg.height = 150; const g = miniBg.getContext('2d');
@@ -2836,11 +2897,18 @@ function drawMini() {
   for (const p of pieces) if (!p.dead) dot(p.x, p.z, p.color === 'red' ? '#ff3b30' : '#2ecc40', 2.6);
   for (const o of golds) if (!o.dead && !o.hidden) { mctx.fillStyle = Math.floor(time * 3) % 2 ? '#ffd23f' : '#fff3bf'; mctx.fillRect(X(o.x) - 3, Z(o.z) - 3, 6, 6); }
   for (const it of setItems) if (!it.dead) dot(it.x, it.z, it.type === 'coin' ? '#ff2d2d' : it.type === 'balloon' ? '#ff9ff3' : '#ffb3c6', 1.6);
-  for (const stop of harbor.stops) dot(stop.x, stop.z, '#58e0e5', 2.2);
-  dot(TOWER.x,TOWER.z,'#8ca9ff',4);
-  for (const gate of bubbleGates) if (!S.pickups.has(gate.id)) dot(gate.x, gate.z, '#c070ed', 2);
-  dot(carousel.x, carousel.z, '#ffc5ff', 3);
-  dot(theater.x, theater.z, '#c9a7ff', 3);
+  if (freeExplore) {
+    for (const place of explorePlaces) {
+      dot(place.x, place.z, '#25334f', 4.1);
+      dot(place.x, place.z, place.color, 3);
+    }
+  } else {
+    for (const stop of harbor.stops) dot(stop.x, stop.z, '#58e0e5', 2.2);
+    dot(TOWER.x,TOWER.z,'#8ca9ff',4);
+    for (const gate of bubbleGates) if (!S.pickups.has(gate.id)) dot(gate.x, gate.z, '#c070ed', 2);
+    dot(carousel.x, carousel.z, '#ffc5ff', 3);
+    dot(theater.x, theater.z, '#c9a7ff', 3);
+  }
   if (BUD.m) dot(BUD.pos.x, BUD.pos.z, BUD.kind === 'sponge' ? '#f7e64a' : '#ff92c2', 3);
   if (BUD.target) {
     const { x, z } = BUD.target;
@@ -2855,15 +2923,16 @@ function drawMini() {
 }
 
 // ---------------------------------------------------------------- save / load
-const SAVE_KEY = 'redGiantWorld.v1';
+const SAVE_KEY = freeExplore ? 'redGiantExplore.v1' : 'redGiantWorld.v1';
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!d) return;
+    if (Number.isInteger(d.ci) && CHARS[d.ci]) P.ci = d.ci;
+    if (freeExplore) return;
     S.studs = d.studs || 0; S.gold = new Set(d.gold || []); S.redFound = d.redFound || 0; S.greenFound = d.greenFound || 0;
     S.redGiven = d.redGiven || 0; S.greenGiven = d.greenGiven || 0;
     S.opened = new Set(d.opened || []); S.built = new Set(d.built || []); S.pushed = new Set(d.pushed || []); S.pickups = new Set(d.pickups || []); S.coinsGiven = !!d.coinsGiven;
     if (typeof d.guide === 'boolean') BUD.guide = d.guide;
-    if (typeof d.ci === 'number') P.ci = d.ci;
   } catch (e) { }
 }
 let saveTimer = null;
@@ -2871,7 +2940,7 @@ function saveSoon() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ studs: S.studs, gold: [...S.gold], redFound: S.redFound, greenFound: S.greenFound, redGiven: S.redGiven, greenGiven: S.greenGiven,
+      localStorage.setItem(SAVE_KEY, JSON.stringify(freeExplore ? { ci: P.ci } : { studs: S.studs, gold: [...S.gold], redFound: S.redFound, greenFound: S.greenFound, redGiven: S.redGiven, greenGiven: S.greenGiven,
         opened: [...S.opened], built: [...S.built], pushed: [...S.pushed], pickups: [...S.pickups], ci: P.ci, guide: BUD.guide, coinsGiven: S.coinsGiven }));
     } catch (e) { }
   }, 400);
@@ -2879,15 +2948,15 @@ function saveSoon() {
 
 // ---------------------------------------------------------------- UI / menus
 let pickSel = 0, focusIdx = 0;
-function overlayEl() { return state === 'menu' ? $('menu') : state === 'pick' ? $('pick') : state === 'pause' ? $('pause') : state === 'win' ? $('win') : null; }
+function overlayEl() { return state === 'play' ? null : $(state); }
 function focusables() { const o = overlayEl(); return o ? [...o.querySelectorAll('.focusable')] : []; }
 function setFocus(i) { const f = focusables(); f.forEach(e => e.classList.remove('focus')); if (!f.length) return; focusIdx = (i + f.length) % f.length; if (padOn || keyUsed) {
     f[focusIdx].classList.add('focus');
-    if (state === 'pick') f[focusIdx].scrollIntoView({block:'nearest'});
+    if (state === 'pick' || state === 'mapMenu') f[focusIdx].scrollIntoView({block:'nearest'});
   } }
 let keyUsed = false;
 function show(name) {
-  ['menu', 'pick', 'pause', 'win'].forEach(n => $(n).classList.toggle('hidden', n !== name));
+  ['menu', 'pick', 'pause', 'win', 'mapMenu'].forEach(n => $(n).classList.toggle('hidden', n !== name));
   $('hud').classList.toggle('hidden', !(name === 'play'));
   $('touch').classList.toggle('hidden', !(name === 'play' && touchMode));
   state = name; focusIdx = 0;
@@ -2905,6 +2974,47 @@ function renderGrid() {
 }
 let started = false;
 function openPick() { pickSel = P.ci; show('pick'); setFocus(pickSel); }
+function openExploreMap() {
+  show('mapMenu');
+  drawMini($('exploreMap'));
+}
+function travelToPlace({ x, z, yaw }) {
+  clearAssembly();
+  P.pos.set(x, 0, z); P.vel.set(0, 0, 0); P.prevY = 0;
+  P.onGround = P.wasGround = true; P.flying = false; P.jumps = 1;
+  camYaw = yaw; P.yaw = yaw + PI;
+  camTarget.set(x, P.h * 0.75, z);
+  indoorView = 0;
+  harbor.liftTime = 0;
+  nearbyObject = null; nearbyTime = 0; nearbyActivated = false;
+  BUD.pos.copy(P.pos);
+  BUD.sayT = 0;
+  miniT = 0;
+  if (P.c.suit || P.c.shift) refreshPlayerArmor();
+  show('play');
+}
+function configureFreeExplore() {
+  document.body.classList.add('free-explore');
+  document.title = $('menuTitle').textContent = 'טיול חופשי באי';
+  $('exploreIntro').classList.remove('hidden');
+  $('bMap').classList.remove('hidden');
+  $('bReset').classList.add('hidden');
+  $('bReset').classList.remove('focusable');
+  $('bExploreHome').classList.remove('hidden');
+  $('bExploreHome').classList.add('focusable');
+  for (const el of document.querySelectorAll('[data-mode-keyboard]')) el.textContent = ' • H למפת האי';
+  for (const el of document.querySelectorAll('[data-mode-gamepad]')) el.textContent = ' • כפתור התצוגה למפת האי';
+  const list = $('explorePlaces');
+  for (const place of explorePlaces) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'focusable';
+    button.textContent = place.name;
+    button.style.setProperty('--pin', place.color);
+    button.onclick = () => travelToPlace(place);
+    list.append(button);
+  }
+}
 function startPlay() {
   if (!started || pickSel !== P.ci || !P.m) setCharacter(pickSel, started);
   if (!started) {
@@ -2914,8 +3024,9 @@ function startPlay() {
       camYaw = Math.atan2(P.pos.x - BUD.step.x, P.pos.z - BUD.step.z);
       P.yaw = camYaw + PI;
     }
-    buddySay(BUD.target ? BUDDY_INVITATION
-      : BUD.guide ? 'איזה צוות! אספנו את כל האוצרות! 🎉' : 'אפשר להפעיל את ההדרכה בכל רגע.', 4.5);
+    buddySay(freeExplore ? 'שלום! אני מטייל איתכם. לאן שבא לכם ללכת!'
+      : BUD.target ? BUDDY_INVITATION
+        : BUD.guide ? 'איזה צוות! אספנו את כל האוצרות! 🎉' : 'אפשר להפעיל את ההדרכה בכל רגע.', 4.5);
   }
   show('play'); saveSoon();
 }
@@ -2924,10 +3035,13 @@ function onKey(code) {
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'Tab'].includes(code)) keyUsed = true;
   if (code === 'KeyM') soundSettings.toggleMute();
   if (state === 'play') {
-    if (code === 'Escape' || code === 'KeyP') { $('pauseStats').innerHTML = `⭐ לבני זהב: ${S.gold.size}/13<br>🔴 ${S.setCount.coin}/20 • 🎈 ${S.setCount.balloon}/15 • 🐚 ${S.setCount.shell}/12<br>🫧 פניני הרובע: ${pearlTotal()}/3 • 💎 זכוכית ים: ${$('glassN').textContent}/18<br>🎟️ גלויות מהאי: ${countPostcards()} מתוך ${postcardIds.length}<br>מטבעות: ${S.studs.toLocaleString('he-IL')}<br>חלקים אדומים: ${S.redGiven}/5 • ירוקים: ${S.greenGiven}/5`; show('pause'); }
+    if (code === 'Escape' || code === 'KeyP') {
+      if (!freeExplore) $('pauseStats').innerHTML = `⭐ לבני זהב: ${S.gold.size}/13<br>🔴 ${S.setCount.coin}/20 • 🎈 ${S.setCount.balloon}/15 • 🐚 ${S.setCount.shell}/12<br>🫧 פניני הרובע: ${pearlTotal()}/3 • 💎 זכוכית ים: ${$('glassN').textContent}/18<br>🎟️ גלויות מהאי: ${countPostcards()} מתוך ${postcardIds.length}<br>מטבעות: ${S.studs.toLocaleString('he-IL')}<br>חלקים אדומים: ${S.redGiven}/5 • ירוקים: ${S.greenGiven}/5`;
+      show('pause');
+    }
     if (code === 'KeyC') openPick();
-    if (code === 'KeyH') toggleBuddyGuide();
-    if (code === 'KeyG') askBuddy();
+    if (code === 'KeyH') freeExplore ? openExploreMap() : toggleBuddyGuide();
+    if (code === 'KeyG' && !freeExplore) askBuddy();
     return;
   }
   const f = focusables(); if (!f.length) return;
@@ -2936,7 +3050,8 @@ function onKey(code) {
     soundSettings.adjust(code === 'ArrowLeft' ? -5 : 5);
     return;
   }
-  if (code === 'Escape' && (state === 'pause' || (state === 'pick' && started))) { show('play'); return; }
+  if ((code === 'Escape' && (state === 'pause' || (state === 'pick' && started))) ||
+      (state === 'mapMenu' && (code === 'Escape' || code === 'KeyH'))) { show('play'); return; }
   if (code === 'ArrowLeft') setFocus(focusIdx + 1);          // RTL: left = next
   if (code === 'ArrowRight') setFocus(focusIdx - 1);
   if (code === 'ArrowDown') setFocus(grid && focusIdx < CHARS.length ? Math.min(focusIdx + 4, CHARS.length) : focusIdx + 1);
@@ -2955,6 +3070,8 @@ $('bGuide').onclick = toggleBuddyGuide;
 $('bAskBuddy').onclick = askBuddy;
 $('bArmor').onclick = cycleArmor;
 $('bPause').onclick = () => onKey('Escape');
+$('bMap').onclick = openExploreMap;
+$('bMapBack').onclick = () => show('play');
 addEventListener('gamepadconnected', () => { padOn = true; setFocus(focusIdx); });
 
 // ---------------------------------------------------------------- portraits
@@ -2977,10 +3094,15 @@ function makePortraits() {
 // =====================================================================
 //  BOOT + LOOP
 // =====================================================================
+if (freeExplore) configureFreeExplore();
 load();
 buildWorld();
 // re-apply saved giant progress
-for (const gi of giants) { const done = gi.color === 'red' ? S.redGiven >= 5 : S.greenGiven >= 5; if (done) { gi.done = true; giantBuild(gi, true); giantGold(gi); } }
+for (const gi of giants) {
+  const done = gi.color === 'red' ? S.redGiven >= 5 : S.greenGiven >= 5;
+  if (freeExplore || done) giantBuild(gi, true);
+  if (done) { gi.done = true; giantGold(gi); }
+}
 // gift contents already collected: re-hide gold inside unopened gifts properly
 for (const g of gifts) if (g.opened && typeof g.contents === 'string') { const o = golds.find(x => x.id === g.contents); if (o) { o.hidden = false; o.m.visible = o.beam.visible = true; o.y = g.y + 2.2; o.m.position.y = o.y; } if (/^r\d+$|^g\dp$/.test(g.contents)) addPiece(g.contents, g.contents[0] === 'r' ? 'red' : 'green', g.x, g.y + 1, g.z + 1.8); }
 countSets();
