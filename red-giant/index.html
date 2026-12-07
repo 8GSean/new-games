@@ -52,6 +52,8 @@
   #guideStatus small{color:#d9f4ff;margin-top:2px}
   #guideArrow{display:inline-grid;place-items:center;width:29px;height:29px;flex:none;border-radius:50%;background:#fff1a5;color:#332400;
     font:bold 24px/1 Arial}
+  #buddyFollowMark{position:fixed;z-index:1;pointer-events:none;transform:translate(-50%,-100%);color:#ffe36f;
+    filter:drop-shadow(0 1px 1px #282343)}
   #topBtns button{font:700 15px "Segoe UI",Arial;background:var(--panel);color:#fff;border:2px solid rgba(255,255,255,.6);
     border-radius:12px;padding:6px 10px;cursor:pointer}
   #bubble{position:fixed;transform:translate(-50%,-100%);background:#fff;color:#222;font-size:19px;font-weight:700;padding:10px 16px;
@@ -160,6 +162,10 @@
   <div id="prog"><div id="progIn"></div></div>
 </div>
 <div id="bubble"></div>
+<svg id="buddyFollowMark" class="hidden" width="24" height="17" viewBox="0 0 24 17" aria-hidden="true">
+  <path d="M4 4l8 8 8-8" fill="none" stroke="#282343" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M4 4l8 8 8-8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
 <div id="bubble2" class="bub2 hidden" role="status">
   <strong id="buddySpeaker"></strong>
   <span id="buddySpeech"></span>
@@ -175,7 +181,7 @@
 <div id="menu" class="ov">
   <h1>עולם הענק האדום</h1>
   <p style="font-size:clamp(18px,3vw,26px)">לחקור, לאסוף ולבנות — עם הענק האדום והענק הירוק!</p>
-  <p>עקבו אחרי בובספוג לרובע הבועות. חפשו שלוש פנינים במזללה, באחו המדוזות ובלגונה. 🫧<br>התקרבו לאוצרות כדי לאסוף אותם. התקרבו למתקנים והם יפעלו מעצמם.<br>אפשר להיכנס למזללה ולתיאטרון, לעלות על הקרוסלה ולאסוף גלויות מהאי!</p>
+  <p>בובספוג מחכה לכם! לכו אחריו והוא יוביל אתכם לאוצרות באי.<br>התקרבו לאוצרות כדי לאסוף אותם. התקרבו למתקנים והם יפעלו מעצמם.<br>אפשר להיכנס למזללה ולתיאטרון, לעלות על הקרוסלה ולאסוף גלויות מהאי!</p>
   <p>צריכים רעיון? לחצו על ״עזרה״ ובובספוג יציע מה לנסות.</p>
   <div class="row"><button class="btn focusable" id="bStart">התחל לשחק</button></div>
   <div class="game-settings">
@@ -1861,10 +1867,10 @@ function nextPlaygroundTarget() {
 // =====================================================================
 //  BUDDY — SpongeBob follows you and helps collect (Patrick if you are SpongeBob)
 // =====================================================================
-const BUD = { m: null, kind: '', pos: new THREE.Vector3(2.5, 0, 33), yaw: PI, say: '', sayT: 0, target: null, step: null, stepT: 0, cheerT: 0, guide: true, waitT: 0, best: Infinity, prompted: false, adviceAt: 0, adviceSeen: new Set() };
+const BUD = { m: null, kind: '', pos: new THREE.Vector3(2.5, 0, 33), yaw: PI, say: '', sayT: 0, target: null, step: null, stepT: 0, cheerT: 0, guide: true, waitT: 0, adviceAt: 0, adviceSeen: new Set() };
 const buddyName = () => BUD.kind === 'sponge' ? 'בובספוג' : 'פטריק';
+const BUDDY_INVITATION = 'בואו אחריי! נחקור את האי ונמצא אוצרות ביחד.';
 let budBubble = null;
-const GUIDE_MAT = new THREE.MeshPhongMaterial({ color: 0xcff4ff, transparent: true, opacity: 0.55, shininess: 150, depthWrite: false });
 function setupBuddy() {
   const kind = P.c.id === 'sponge' ? 'patrick' : 'sponge';
   if (BUD.kind === kind && BUD.m) return;
@@ -1873,7 +1879,7 @@ function setupBuddy() {
   BUD.m.root.scale.setScalar(0.8); scene.add(BUD.m.root);
   if (!budBubble) { budBubble = new THREE.Mesh(new THREE.SphereGeometry(1.25, 22, 16), new THREE.MeshPhongMaterial({ color: 0xbfefff, transparent: true, opacity: 0.22, shininess: 160, depthWrite: false })); scene.add(budBubble); }
   updateGuideButton();
-  if (started) buddySay(BUD.guide ? 'אני אמשיך להראות את הדרך! 🫧' : 'אני כאן! אפשר להפעיל את ההדרכה.');
+  if (started) buddySay(BUD.guide ? BUDDY_INVITATION : 'אני כאן! אפשר להפעיל את ההדרכה.', 4.5);
 }
 function buddySay(t, dur = 2.5) { BUD.say = t; BUD.sayT = dur; }
 
@@ -1922,8 +1928,8 @@ function buddyTargetAdvice(target) {
   if (Math.hypot(P.pos.x - target.x, P.pos.z - target.z) < 15 && target.tip) return target.tip;
   const label = target.label.replace(/^[^\p{L}\p{N}]+\s+/u, '');
   return BUD.guide
-    ? `האוצר הבא: ${label}. אני אראה את הכיוון עם הבועות! 🫧`
-    : `מה כדאי לחפש? ${label}. הפעילו את ההדרכה אם תרצו שאלווה אתכם! 🫧`;
+    ? `האוצר הבא: ${label}. בואו אחריי, אראה לכם את הדרך!`
+    : `מה כדאי לחפש? ${label}. הפעילו את ההדרכה אם תרצו שאלווה אתכם!`;
 }
 function offerBuddyAdvice(line) {
   BUD.adviceSeen.add(line);
@@ -1940,22 +1946,13 @@ function updateBuddyAdvice() {
   BUD.adviceAt = time + 0.45;
   const nearby = nearbyBuddyAdvice();
   if (nearby && !BUD.adviceSeen.has(nearby)) { offerBuddyAdvice(nearby); return; }
-  if (!BUD.target || BUD.prompted) return;
+  if (!BUD.target) return;
   const close = Math.hypot(P.pos.x - BUD.target.x, P.pos.z - BUD.target.z) < 13;
-  if ((close && BUD.target.tip) || BUD.waitT > 5) {
-    const suggestion = buddyTargetAdvice(BUD.target);
-    BUD.prompted = true;
-    if (suggestion && !BUD.adviceSeen.has(suggestion)) offerBuddyAdvice(suggestion);
-  }
+  const suggestion = close ? BUD.target.tip : BUD.waitT > 5 ? 'אני מחכה לכם כאן. בואו אחריי ונמשיך לחפש!' : null;
+  if (suggestion && !BUD.adviceSeen.has(suggestion)) offerBuddyAdvice(suggestion);
 }
-const guideTrail = Array.from({ length: 5 }, () => {
-  const bubble = new THREE.Mesh(GEO.sph, GUIDE_MAT);
-  bubble.visible = false;
-  world.add(bubble);
-  return bubble;
-});
 
-// Tips link the marker to the level's existing traversal puzzles.
+// Tips explain the level's existing traversal puzzles.
 const GOLD_TIPS = {
   g1: 'טפסו על המדרגות הצבעוניות סביב המגדל.',
   g2: 'קפצו בין המשטחים המרחפים.',
@@ -1992,21 +1989,23 @@ function findBuddyTarget() {
   return best;
 }
 function updateGuideButton() {
-  $('bGuide').textContent = BUD.guide ? 'הפסקת ההדרכה' : `🫧 הדרכה מ${buddyName()}`;
+  $('bGuide').textContent = BUD.guide ? 'הפסקת ההדרכה' : `הדרכה מ${buddyName()}`;
   $('bGuide').setAttribute('aria-pressed', String(BUD.guide));
   $('bAskBuddy').setAttribute('aria-label', `בקשו עזרה מ${buddyName()}`);
+  $('guideTitle').textContent = BUD.target ? `עקבו אחרי ${buddyName()}` : '';
+}
+function buddyRouteStep(target) {
+  if (target.step) return target.step();
+  return target.harbor ? harborGuideStep(target) : target;
 }
 function setBuddyTarget(target) {
   BUD.target = target;
-  BUD.step = target;
-  BUD.stepT = BUD.waitT = 0;
-  BUD.best = Infinity;
-  BUD.prompted = false;
+  BUD.step = target ? buddyRouteStep(target) : null;
+  BUD.stepT = 0.24;
+  BUD.waitT = 0;
   updateGuideButton();
   $('guideStatus').classList.toggle('hidden', !target);
-  $('guideTitle').textContent = target ? target.label : '';
-  $('guideDetail').textContent = '';
-  guideTrail.forEach(bubble => { bubble.visible = false; });
+  $('guideDetail').textContent = target?.label || '';
   miniT = 0;
 }
 function toggleBuddyGuide() {
@@ -2016,32 +2015,24 @@ function toggleBuddyGuide() {
   BUD.cheerT = 0;
   const target = findBuddyTarget();
   setBuddyTarget(target);
-  buddySay(target ? 'בואו בעקבות הבועות! 🫧' : 'איזה צוות! אספנו את כל האוצרות! 🎉', 3.5);
+  buddySay(target ? BUDDY_INVITATION : 'איזה צוות! אספנו את כל האוצרות! 🎉', 4.5);
   if (target) sfx(880, 0.18, 'sine', 0.06, 1200);
 }
 function updateBuddyGuide() {
   const target = BUD.target;
   if (!target) return;
-  const step = BUD.step;
-  const dx = step.x - P.pos.x, dz = step.z - P.pos.z, dy = step.y - P.pos.y - 0.9;
+  const dx = BUD.pos.x - P.pos.x, dz = BUD.pos.z - P.pos.z;
   const nearby = Math.hypot(target.x - P.pos.x, target.z - P.pos.z) < 13;
   const horizontal = Math.hypot(dx, dz);
   const angle = Math.atan2(dx, -dz) + camYaw;
   $('guideArrow').style.transform = horizontal < 2 ? '' : `rotate(${angle}rad)`;
-  $('guideArrow').textContent = horizontal >= 2 || dy > 2 ? '↑' : dy < -2 ? '↓' : '★';
-  const detail = nearby && target.tip ? target.tip
-    : dy > 3 ? 'האוצר מעליכם!' : dy < -3 ? 'האוצר מתחתיכם!' : 'עקבו אחרי הבועות או הסימון במפה.';
+  const arrow = horizontal >= 2 ? '↑' : '★';
+  if ($('guideArrow').textContent !== arrow) $('guideArrow').textContent = arrow;
+  const dy = (BUD.step.y ?? 0) - P.pos.y - 0.9;
+  const detail = nearby && (target.tip || Math.abs(dy) > 3)
+    ? target.tip || (dy > 0 ? 'האוצר מעליכם!' : 'האוצר מתחתיכם!')
+    : target.label;
   if ($('guideDetail').textContent !== detail) $('guideDetail').textContent = detail;
-
-  // A short trail indicates direction. Level hints explain how to get there.
-  guideTrail.forEach((bubble, i) => {
-    const step = 2.2 + i * 1.7;
-    bubble.visible = step < horizontal;
-    if (!bubble.visible) return;
-    const fraction = step / horizontal;
-    bubble.position.set(P.pos.x + dx * fraction, P.pos.y + 1.15 + clamp(dy * fraction, -0.5, 2.5) + 0.18 * Math.sin(time * 5 - i), P.pos.z + dz * fraction);
-    bubble.scale.setScalar(0.46 + 0.14 * Math.sin(time * 5 - i));
-  });
 }
 function updateBuddy(dt) {
   if (!BUD.m) return;
@@ -2053,7 +2044,8 @@ function updateBuddy(dt) {
     const wasChime = BUD.target.chimeStop && chimeTotal() < harborChimes.length;
     setBuddyTarget(null);
     BUD.cheerT = wasChime ? 0.45 : 1.55;
-    buddySay(wasChime ? 'צליל יפה! בואו לפעמון הבא.' : 'יש! הצלחנו! מוכנים לאוצר הבא? 🎉', 2.4);
+    const found = findBuddyTarget() ? 'יש! מצאנו אוצר! בואו אחריי לאוצר הבא. 🎉' : 'יש! מצאנו אוצר! 🎉';
+    buddySay(wasChime ? 'צליל יפה! בואו אחריי לפעמון הבא.' : found, 3.4);
   }
   if (BUD.guide && !BUD.target && BUD.cheerT === 0) {
     const next = findBuddyTarget();
@@ -2067,24 +2059,21 @@ function updateBuddy(dt) {
   if (BUD.target) {
     BUD.stepT -= dt;
     if (BUD.stepT <= 0) {
-      BUD.step = BUD.target.step ? BUD.target.step() : BUD.target.harbor ? harborGuideStep(BUD.target) : BUD.target;
+      BUD.step = buddyRouteStep(BUD.target);
       BUD.stepT = 0.24;
     }
-    const targetDistance = Math.hypot(BUD.target.x - pp.x, BUD.target.y - pp.y, BUD.target.z - pp.z);
-    if (targetDistance < BUD.best - 2) { BUD.best = targetDistance; BUD.waitT = 0; }
-    else BUD.waitT += dt;
   }
   updateBuddyAdvice();
   // The buddy picks up loose coins and shells when following the player.
   let tgt = null, bd = 1e9, tgtSet = null;
-  if (BUD.cheerT === 0) {
+  if (!BUD.target && BUD.cheerT === 0) {
     for (const it of setItems) {
-      if (it.dead || it.type === 'balloon' || it.g.position.distanceTo(pp) >= (BUD.target ? 2 : 7)) continue;
+      if (it.dead || it.type === 'balloon' || it.g.position.distanceTo(pp) >= 7) continue;
       const d = BUD.pos.distanceTo(it.g.position);
       if (d < bd && clearPickupPath(pp,it.x,it.y+0.85,it.z)) { bd = d; tgtSet = it; }
     }
     if (!tgtSet) for (const s of studs) {
-      if (s.dead || s.vel || s.m.position.distanceTo(pp) >= (BUD.target ? 2 : 5)) continue;
+      if (s.dead || s.vel || s.m.position.distanceTo(pp) >= 5) continue;
       const d = BUD.pos.distanceTo(s.m.position);
       if (d < bd && clearPickupPath(pp,s.m.position.x,s.m.position.y,s.m.position.z)) { bd = d; tgt = s; }
     }
@@ -2095,9 +2084,8 @@ function updateBuddy(dt) {
   else if (BUD.step) {
     const dx = BUD.step.x - pp.x, dz = BUD.step.z - pp.z;
     const distance = Math.hypot(dx, dz);
-    const fraction = distance > 0.01 ? Math.min(0.82, 6 / distance) : 0;
+    const fraction = distance > 6 ? 6 / distance : 1;
     goal = new THREE.Vector3(pp.x + dx * fraction, pp.y, pp.z + dz * fraction);
-    if (distance < 3) goal.x += 1.75;
   } else {
     const side = 2.2, back = 2;
     goal = new THREE.Vector3(pp.x - Math.sin(P.yaw) * back + Math.cos(P.yaw) * side, pp.y,
@@ -2105,8 +2093,9 @@ function updateBuddy(dt) {
   }
   const xBefore = BUD.pos.x, yBefore = BUD.pos.y, zBefore = BUD.pos.z;
   const dv = goal.clone().sub(BUD.pos), dist = dv.length();
-  const spd = (tgt || tgtSet) ? 15 : dist > 4 ? 24 : dist > 0.8 ? 13 : 0;
+  const spd = (tgt || tgtSet) ? 15 : dist > 4 ? 24 : dist > (BUD.step ? 0.3 : 0.8) ? 13 : 0;
   const moving = spd > 0 && dist > 0.05;
+  BUD.waitT = BUD.step && !moving ? BUD.waitT + dt : 0;
   if (moving) { BUD.pos.addScaledVector(dv.normalize(), Math.min(dist, spd * dt)); BUD.yaw = lerpAngle(BUD.yaw, Math.atan2(dv.x, dv.z), Math.min(1, dt * 10)); }
   else BUD.yaw = lerpAngle(BUD.yaw, Math.atan2(pp.x - BUD.pos.x, pp.z - BUD.pos.z), dt * 4);
   if (BUD.pos.y < 0) BUD.pos.y = 0;
@@ -2115,15 +2104,12 @@ function updateBuddy(dt) {
   const m = BUD.m;
   m.root.position.copy(BUD.pos); m.root.rotation.y = BUD.yaw;
   const air = BUD.pos.y > 0.25;
-  if (BUD.step) {
-    const look = Math.atan2(BUD.step.x - BUD.pos.x, BUD.step.z - BUD.pos.z);
-    m.root.rotation.y = lerpAngle(BUD.yaw, look, moving ? 0.28 : 0.65);
-  }
   const elapsed = Math.max(dt, 0.001);
   animateCharacter(m, dt, {
     speed: Math.hypot(BUD.pos.x - xBefore, BUD.pos.z - zBefore) / elapsed,
     ground: !air, vy: (BUD.pos.y - yBefore) / elapsed, float: air, buddy: true,
-    pointing: !!BUD.step, speaking: BUD.sayT > 0, cheer: BUD.cheerT > 0,
+    pointing: !!BUD.step && moving, speaking: BUD.sayT > 0 || (BUD.waitT > 0.25 && BUD.waitT % 3.2 < 1.1),
+    cheer: BUD.cheerT > 0,
   });
   budBubble.visible = air; budBubble.position.set(BUD.pos.x, BUD.pos.y + 0.95, BUD.pos.z); budBubble.scale.setScalar(1 + Math.sin(time * 4) * 0.04);
 }
@@ -2767,13 +2753,28 @@ function updateWorld(dt) {
 const buddyBubbleAnchor = new THREE.Vector3();
 function updateBuddyBubble() {
   const bubble = $('bubble2');
-  if (state !== 'play' || BUD.sayT <= 0 || !BUD.m || P.assembly) { bubble.classList.add('hidden'); return; }
+  const marker = $('buddyFollowMark');
+  const showSpeech = BUD.sayT > 0;
+  if (state !== 'play' || !BUD.m || P.assembly || (!showSpeech && !BUD.target)) {
+    bubble.classList.add('hidden');
+    marker.classList.add('hidden');
+    return;
+  }
   const v = buddyBubbleAnchor.set(BUD.pos.x, BUD.pos.y + 2.28, BUD.pos.z).project(camera);
   const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
   const margin = Math.min(145, innerWidth * 0.44);
   const narrow = innerWidth <= 510 && innerHeight > innerWidth;
   const docked = Math.abs(v.z) > 1 || x < margin || x > innerWidth - margin ||
     y < (narrow ? innerHeight * 0.64 : Math.min(260, innerHeight * 0.44)) || y > innerHeight * 0.73;
+  const showMarker = BUD.target && (!showSpeech || docked) && Math.abs(v.z) <= 1
+    && x > 14 && x < innerWidth - 14 && y > 20 && y < innerHeight;
+  marker.classList.toggle('hidden', !showMarker);
+  if (showMarker) {
+    marker.style.left = x + 'px';
+    marker.style.top = y + 'px';
+  }
+  bubble.classList.toggle('hidden', !showSpeech);
+  if (!showSpeech) return;
   bubble.classList.toggle('docked', docked);
   bubble.dataset.buddy = BUD.kind;
   const speaker = $('buddySpeaker'), speech = $('buddySpeech');
@@ -2782,7 +2783,6 @@ function updateBuddyBubble() {
   if (speech.textContent !== BUD.say) speech.textContent = BUD.say;
   bubble.style.left = docked ? '50%' : x + 'px';
   bubble.style.top = docked ? (narrow ? '66%' : '58%') : y + 'px';
-  bubble.classList.remove('hidden');
 }
 function updateBubble() {
   const b = $('bubble');
@@ -2811,6 +2811,7 @@ function updateCamera(dt) {
   camera.position.set(camTarget.x + Math.sin(camYaw) * Math.cos(pitch) * d, camTarget.y + Math.sin(pitch) * d, camTarget.z + Math.cos(camYaw) * Math.cos(pitch) * d);
   if (camera.position.y < 0.6) camera.position.y = 0.6;
   camera.lookAt(camTarget);
+  camera.updateMatrixWorld();
   sun.position.set(P.pos.x + 30, P.pos.y + 60, P.pos.z + 25); sun.target.position.copy(P.pos);
 }
 
@@ -2909,7 +2910,12 @@ function startPlay() {
   if (!started) {
     started = true;
     if (BUD.guide) setBuddyTarget(findBuddyTarget());
-    buddySay(BUD.guide ? 'בואו איתי! אני אראה לכם את הדרך לאוצר הבא. 🫧' : 'אפשר להפעיל את ההדרכה בכל רגע.', 4);
+    if (BUD.step) {
+      camYaw = Math.atan2(P.pos.x - BUD.step.x, P.pos.z - BUD.step.z);
+      P.yaw = camYaw + PI;
+    }
+    buddySay(BUD.target ? BUDDY_INVITATION
+      : BUD.guide ? 'איזה צוות! אספנו את כל האוצרות! 🎉' : 'אפשר להפעיל את ההדרכה בכל רגע.', 4.5);
   }
   show('play'); saveSoon();
 }
