@@ -118,6 +118,10 @@
   #bMapBack{font-size:18px;padding:8px 22px}
   @media(max-width:560px) and (orientation:portrait){.explore-map-body{grid-template-columns:1fr;justify-items:center;gap:10px}
     #exploreMap{max-width:min(50vw,30dvh,230px)}#explorePlaces{width:100%}}
+  @media(max-width:390px) and (orientation:portrait){
+    #exploreMap{max-width:min(44vw,25dvh)}
+    #explorePlaces{gap:6px}
+    #explorePlaces button{min-height:40px;padding:4px 7px;font-size:14px}}
   @media(max-height:470px) and (orientation:landscape){
     .explore-map-body{grid-template-columns:min(48dvh,28vw) minmax(0,1fr)}
     #explorePlaces{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -735,18 +739,69 @@ function buildBanner() {
   return m;
 }
 function buildGreenHulk() {
-  const skin = '#80be57', light = mat('#a6d56e'), dark = mat('#466f44'), pants = '#6c5088';
-  const m = minifig({scale:1.46,wide:1.28,armScale:[1.24,1.24],legs:pants,hips:'#513a6e',
-    feet:'#84bd5c',torso:skin,arms:skin,hands:'#91ca68',headColor:skin,hair:'#263b36',
-    motion:'heavy',face:greenHulkFace ||= FACES.giant(skin)});
+  const root = new THREE.Group(), body = new THREE.Group();
+  root.add(body);
+  const arms = [], elbows = [], legs = [];
+  const skin = '#63ad45', green = mat(skin), light = mat('#79bf53'), dark = mat('#387847');
+  const pants = mat('#533571'), seam = mat('#795195'), hem = mat('#342748');
+  const hair = mat('#233233');
+  mesh(armorPlate, pants, body, 0, 1.25, 0, 1.18, 0.44, 0.69);
+  mesh(armorPlate, hem, body, 0, 1.46, 0, 1.19, 0.15, 0.72);
+  mesh(armorPlate, green, body, 0, 2.13, 0, 1.60, 1.30, 0.82);
+  mesh(armorPlate, dark, body, 0, 1.72, 0.03, 1.03, 0.45, 0.79);
   for (const side of [-1,1]) {
-    const i = side===1?1:0;
-    mesh(armorPlate,light,m.body,side*0.16,1.51,0.168,0.255,0.27,0.12).rotation.z=side*0.12;
-    mesh(armorPlate,dark,m.arms[i],side*0.035,-0.43,-0.02,0.24,0.14,0.31);
-    mesh(armorPlate,light,m.legs[i],0,-0.60,0.04,0.34,0.22,0.47);
+    mesh(armorPlate, light, body, side * 0.40, 2.40, 0.38, 0.72, 0.48, 0.25).rotation.z = side * 0.12;
+    mesh(armorPlate, green, body, side * 0.20, 1.79, 0.43, 0.36, 0.42, 0.14);
+    mesh(armorPlate, dark, body, side * 0.36, 2.25, -0.41, 0.62, 0.66, 0.16).rotation.z = side * 0.24;
+
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.95, 2.52, 0); body.add(arm); arms.push(arm);
+    mesh(armorPlate, light, arm, side * 0.09, -0.20, 0.01, 0.64, 0.76, 0.65).rotation.z = side * 0.12;
+    const elbow = new THREE.Group();
+    elbow.position.set(side * 0.16, -0.55, 0); arm.add(elbow); elbows.push(elbow);
+    mesh(armorPlate, green, elbow, 0, -0.26, 0.07, 0.51, 0.63, 0.55);
+    mesh(armorPlate, dark, elbow, 0, -0.55, 0.09, 0.51, 0.18, 0.51);
+    mesh(armorPlate, green, elbow, 0, -0.72, 0.15, 0.61, 0.43, 0.62);
+    mesh(armorPlate, light, elbow, -side * 0.23, -0.64, 0.31, 0.22, 0.31, 0.32).rotation.z = side * 0.26;
+    for (let k = -1; k <= 1; k++) {
+      mesh(armorPlate, light, elbow, k * 0.164, -0.76, 0.44, 0.14, 0.17, 0.12);
+    }
+
+    const leg = new THREE.Group();
+    leg.position.set(side * 0.35, 1.19, 0); body.add(leg); legs.push(leg);
+    mesh(armorPlate, pants, leg, 0, -0.26, 0, 0.59, 0.66, 0.64);
+    mesh(armorPlate, seam, leg, side * 0.27, -0.27, 0.03, 0.10, 0.48, 0.54);
+    mesh(armorPlate, hem, leg, 0, -0.57, 0.04, 0.58, 0.16, 0.61).rotation.z = side * 0.18;
+    mesh(armorPlate, green, leg, 0, -0.80, 0.02, 0.47, 0.52, 0.53);
+    mesh(armorPlate, light, leg, 0, -1.06, 0.16, 0.60, 0.24, 0.82);
+    for (let k = -1; k <= 1; k++) {
+      mesh(armorPlate, green, leg, k * 0.157, -1.01, 0.54, 0.15, 0.13, 0.17);
+    }
   }
-  mesh(GEO.box,mat('#9979ad'),m.body,0,0.87,0.227,0.45,0.08,0.035);
-  return m;
+  const head = new THREE.Group();
+  head.position.set(0, 3.08, 0.11); body.add(head);
+  const face = greenHulkFace ||= headTex(skin, g => {
+    g.fillStyle = '#a2d379';
+    g.beginPath(); g.ellipse(0, 42, 68, 51, 0, 0, 2 * PI); g.fill();
+    g.strokeStyle = '#233831'; g.lineWidth = 12; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-64,-46); g.lineTo(-22,-36); g.moveTo(20,-37); g.lineTo(64,-49); g.stroke();
+    g.fillStyle = '#f2ffdc';
+    g.beginPath(); g.ellipse(-41,-19,18,11,-0.16,0,2*PI); g.ellipse(41,-19,18,11,0.16,0,2*PI); g.fill();
+    g.fillStyle = '#22372c';
+    for (const x of [-39,39]) { g.beginPath(); g.arc(x,-18,7,0,2*PI); g.fill(); }
+    g.fillStyle = '#22372c';
+    g.beginPath(); g.moveTo(-46,33); g.quadraticCurveTo(5,45,50,24); g.quadraticCurveTo(27,77,1,77); g.quadraticCurveTo(-34,77,-46,33); g.fill();
+    g.fillStyle = '#f5ffe1';
+    g.beginPath(); g.moveTo(-38,36); g.quadraticCurveTo(6,45,45,28); g.quadraticCurveTo(27,53,4,54); g.quadraticCurveTo(-22,55,-38,36); g.fill();
+  });
+  const faceMat = new THREE.MeshPhongMaterial({map:face,shininess:44});
+  mesh(GEO.head, [faceMat,green,green], head, 0, 0, 0, 2.06, 1.72, 1.94);
+  mesh(armorPlate, hair, head, 0, 0.38, -0.06, 1.10, 0.28, 1.02);
+  mesh(armorPlate, hair, head, 0, 0.09, -0.40, 0.94, 0.45, 0.27);
+  for (const [x,y,angle] of [[-0.36,0.27,-0.24],[-0.13,0.35,0.21],[0.13,0.30,-0.29],[0.35,0.36,-0.20]]) {
+    mesh(armorPlate, hair, head, x, y, 0.39, 0.30, 0.25, 0.25).rotation.z = angle;
+  }
+  return { root, body, arms, elbows, legs, head, motion: 'greenHulk', h: 3.67, r: 0.94 };
 }
 
 let tonyFace;
@@ -774,9 +829,11 @@ const MOTION = {
   worker:  { pace: 0.98, stride: 0.74, bob: 0.077, sway: 0.085, arms: 0.61, lean: 0.086, float: 0.0 },
   agile:   { pace: 1.05, stride: 0.67, bob: 0.073, sway: 0.060, arms: 0.79, lean: 0.250, float: 0.0 },
   heavy:   { pace: 0.86, stride: 0.57, bob: 0.110, sway: 0.070, arms: 0.75, lean: 0.070, float: 0.0 },
+  greenHulk: { pace: 0.84, stride: 0.72, bob: 0.15, sway: 0.09, arms: 0.64, lean: 0.25, float: 0.0 },
 };
 function animateCharacter(model, dt, frame) {
   const style = MOTION[model.motion] || MOTION.runner;
+  const greenHulk = model.motion === 'greenHulk';
   const pose = model.pose ||= { phase: 0, gait: 0, air: 0, flight: 0, impact: 0, vy: 0, airborne: false };
   const glide = 1 - Math.exp(-dt * 13);
   const stepSpeed = Math.min(frame.speed, 12);
@@ -802,6 +859,11 @@ function animateCharacter(model, dt, frame) {
     - pose.air * (1 - flying) * rise * 0.10;
   model.body.rotation.z = swing * style.sway + idle * (1 - pose.gait) * 0.025;
   model.body.rotation.y = -swing * (model.motion === 'heavy' ? 0.086 : 0.047);
+  if (greenHulk) {
+    model.body.position.y -= pose.impact * 0.19;
+    model.body.rotation.x += pose.impact * 0.26;
+    model.body.rotation.y -= swing * 0.12;
+  }
   if (model.head) {
     model.head.rotation.z = -model.body.rotation.z * 0.49;
     model.head.rotation.x = -model.body.rotation.x * 0.35;
@@ -823,6 +885,10 @@ function animateCharacter(model, dt, frame) {
       let armX = -kick * armSwing * (1 - pose.air) + 0.05 * idle * (1 - pose.gait);
       armX += pose.air * (-0.56 - 0.29 * rise) * (1 - flying) + flying * 0.43;
       let armZ = side * (0.04 + pose.air * 0.27 * (1 - flying) + float * 0.24);
+      if (greenHulk) {
+        armX -= pose.air * (0.28 + rise * 0.24) + pose.impact * 0.3;
+        armZ += side * (0.15 + pose.impact * 0.30);
+      }
       if (frame.building) armX = -1.05 + pulse * 0.32;
       if (frame.pointing && i === 1) armX = -1.65;
       if (frame.speaking && i === 0) { armX = -1.51 + pulse * 0.19; armZ = -0.36 + pulse * 0.15; }
@@ -831,6 +897,7 @@ function animateCharacter(model, dt, frame) {
       arm.rotation.z += (armZ - arm.rotation.z) * glide;
     }
     if (model.elbows) model.elbows[i].rotation.x = -0.25 - Math.abs(kick) * 0.38 - flying * 0.24;
+    if (greenHulk) model.elbows[i].rotation.x -= pose.gait * 0.34 + pose.air * 0.28 + pose.impact * 0.26;
     if (model.claws) model.claws[i].rotation.z = side * (0.16 + 0.19 * Math.abs(kick) + (frame.cheer ? 0.22 : 0));
   }
   if (model.spongeShell) {
@@ -1115,6 +1182,243 @@ function giantBuild(gi, instant) {
   }
 }
 
+const CITY = {
+  west: 45,
+  avenues: [53, 92, 113],
+  streets: [-104, -55, -6, 23, 55, 98],
+  plaza: { name: 'כיכר טיימס', x: 74, z: 7, yaw: 0, color: '#ff8d45' },
+  park: { name: 'סנטרל פארק', x: 75, z: 66, yaw: PI, color: '#a3f08b' },
+  taxis: [],
+  signs: [],
+  ground: null,
+};
+
+function buildCityGround() {
+  const width = 120 - CITY.west;
+  CITY.ground = canvasTex(512, 1024, (g, w, h) => {
+    g.scale(w / width, h / 240);
+    g.translate(-CITY.west, 120);
+    const paint = (color, x, z, dx, dz) => { g.fillStyle = color; g.fillRect(x, z, dx, dz); };
+    paint('#a0a5ae', CITY.west, -120, width, 240);
+    for (let z = -120; z < 120; z += 2) paint('#898e9a', CITY.west, z, width, 0.07);
+    for (let x = CITY.west; x < 120; x += 2) paint('#898e9a', x, -120, 0.07, 240);
+    paint('#807783', 58, -38, 30, 28);
+    for (let i = 0; i < 9; i++) paint('#b49ba2', 60, -35 + i * 2.6, 26, 0.20);
+    for (const x of CITY.avenues) paint('#383e4e', x - 3.5, -120, 7, 240);
+    for (const z of CITY.streets) paint('#383e4e', CITY.west, z - 3.5, width, 7);
+    for (const x of CITY.avenues) {
+      for (let z = -120; z < 117; z += 4) {
+        if (CITY.streets.every(street => Math.abs(z + 0.9 - street) > 6))
+          paint('#e0b870', x - 0.11, z, 0.22, 1.8);
+      }
+    }
+    for (const z of CITY.streets) {
+      for (let x = 46; x < 118; x += 4) {
+        if (CITY.avenues.every(avenue => Math.abs(x + 0.9 - avenue) > 6))
+          paint('#c8cddb', x, z - 0.09, 1.8, 0.18);
+      }
+      for (const x of CITY.avenues) {
+        for (let i = -3; i <= 3; i++) {
+          paint('#e3e7ee', x + i - 0.24, z + 4.1, 0.48, 1.42);
+          paint('#e3e7ee', x + i - 0.24, z - 5.52, 0.48, 1.42);
+          paint('#e3e7ee', x - 5.52, z + i - 0.24, 1.42, 0.48);
+        }
+      }
+    }
+  });
+  const pavement = new THREE.Mesh(new THREE.PlaneGeometry(width, 240),
+    new THREE.MeshPhongMaterial({ map: CITY.ground, shininess: 12 }));
+  pavement.rotation.x = -PI / 2;
+  pavement.position.set(CITY.west + width / 2, 0.018, 0);
+  pavement.receiveShadow = true;
+  world.add(pavement);
+}
+
+// Repeating façade textures add detail without a mesh for each window.
+function cityBuilding(x, z, w, d, h, palette, y = 0) {
+  const [stone, inset, glass, highlight] = palette;
+  const facade = span => {
+    const texture = canvasTex(64, 64, g => {
+      g.fillStyle = stone; g.fillRect(0, 0, 64, 64);
+      g.fillStyle = inset; g.fillRect(0, 0, 64, 4); g.fillRect(9, 10, 46, 39);
+      g.fillStyle = glass; g.fillRect(13, 13, 38, 32);
+      g.fillStyle = highlight; g.fillRect(15, 14, 10, 27);
+      g.fillStyle = inset; g.fillRect(30, 13, 3, 32);
+    });
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(Math.max(1, Math.round(span / 3.2)), Math.max(1, Math.round(h / 3.1)));
+    return new THREE.MeshPhongMaterial({ map: texture, shininess: 30 });
+  };
+  const front = facade(w), side = facade(d), cap = mat(stone);
+  mesh(GEO.box, [side, side, cap, cap, front, front], world, x, y + h / 2, z, w, h, d);
+  addSolid(x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2);
+}
+
+function cityBillboard(title, x, y, z, width, height, color, glow) {
+  const design = CITY.signs.length;
+  const texture = canvasTex(512, 256, (g, w, h) => {
+    const gradient = g.createLinearGradient(0, h, w, 0);
+    gradient.addColorStop(0, '#171c44'); gradient.addColorStop(0.52, color); gradient.addColorStop(1, glow);
+    g.fillStyle = gradient; g.fillRect(0, 0, w, h);
+    g.strokeStyle = glow;
+    g.globalAlpha = 0.39;
+    for (let i = 0; i < 7; i++) {
+      g.lineWidth = 4 + i * 2;
+      g.beginPath();
+      if (design % 2 === 0) g.arc(w * 0.73, h * 0.1, 36 + i * 20, 0, 2 * PI);
+      else { g.moveTo(i * 63, h); g.lineTo(w - 44 + i * 26, 0); }
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    g.fillStyle = '#151b35'; g.fillRect(0, 80, w, 103);
+    g.fillStyle = '#fff7da'; g.font = 'bold 72px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.direction = 'rtl'; g.fillText(title, w * 0.5, 133, w - 48);
+  });
+  mesh(GEO.box, mat('#222b3f'), world, x, y, z, width + 0.24, height + 0.24, 0.19).castShadow = false;
+  mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture }),
+    world, x, y, z + 0.11).castShadow = false;
+  const trim = new THREE.MeshBasicMaterial({ color: glow });
+  for (const side of [-1, 1]) {
+    mesh(GEO.box, trim, world, x, y + height * 0.54 * side, z + 0.04, width + 0.30, 0.12, 0.24).castShadow = false;
+  }
+  CITY.signs.push({ trim, glow: new THREE.Color(glow) });
+}
+
+function addCityTaxi(route, phase) {
+  const taxi = new THREE.Group();
+  world.add(taxi);
+  const yellow = mat('#ffba28'), glass = mat('#344a63'), tire = mat('#242c39');
+  mesh(armorPlate, yellow, taxi, 0, 0.66, 0, 1.82, 0.80, 3.62);
+  mesh(armorPlate, glass, taxi, 0, 1.34, -0.14, 1.44, 0.78, 1.92);
+  mesh(GEO.box, yellow, taxi, 0, 1.73, -0.14, 1.36, 0.14, 1.63);
+  mesh(GEO.box, mat('#fff3ae', false, { emissive: 0xa76915 }), taxi, 0, 1.91, -0.12, 0.63, 0.24, 0.36);
+  for (const side of [-1, 1]) {
+    for (const axle of [-1.15, 1.15]) {
+      mesh(GEO.cyl, tire, taxi, side * 0.88, 0.39, axle, 0.65, 0.25, 0.65).rotation.z = PI / 2;
+    }
+    mesh(GEO.box, mat('#fff8ca'), taxi, side * 0.58, 0.68, 1.78, 0.33, 0.19, 0.12);
+    mesh(GEO.box, mat('#fa5860'), taxi, side * 0.58, 0.67, -1.78, 0.31, 0.17, 0.12);
+  }
+  CITY.taxis.push({ taxi, route, phase });
+}
+
+function cityTaxiRoute(left, right, north, south) {
+  const route = new THREE.Path();
+  const r = 2.6;
+  route.moveTo(left + r, north);
+  route.lineTo(right - r, north); route.quadraticCurveTo(right, north, right, north + r);
+  route.lineTo(right, south - r); route.quadraticCurveTo(right, south, right - r, south);
+  route.lineTo(left + r, south); route.quadraticCurveTo(left, south, left, south - r);
+  route.lineTo(left, north + r); route.quadraticCurveTo(left, north, left + r, north);
+  return route;
+}
+
+function buildExploreCity() {
+  buildCityGround();
+  const stone = ['#a79587','#635c65','#38718d','#75a6b3'];
+  const glass = ['#536786','#283952','#2f5977','#79ccdf'];
+  const brickRed = ['#a75d51','#713e49','#47798d','#9dbcc8'];
+  const sand = ['#c9a88c','#907775','#426777','#84b8c0'];
+  cityBuilding(62.5, -25, 9, 18, 21, stone);
+  cityBuilding(83.8, -23, 7.8, 16, 24, glass);
+  cityBuilding(66, -41.5, 12, 9, 30, brickRed);
+  cityBuilding(82, -42, 11, 12, 34, glass);
+  cityBuilding(100, -27, 10, 17, 23, sand);
+  cityBuilding(100, 7, 10, 10, 27, stone);
+  cityBillboard('כיכר טיימס', 62.5, 9.7, -15.93, 8.8, 4.1, '#952b67', '#ff71c8');
+  cityBillboard('ניו יורק', 83.8, 12.9, -14.92, 7.5, 4.6, '#1e4ea1', '#65edff');
+  cityBillboard('ברודוויי', 83.8, 6.6, -14.9, 7.5, 3.2, '#a84725', '#ffd564');
+  cityBillboard('תיאטרון', 62.5, 4.4, -15.90, 8.5, 2.5, '#333778', '#c9a0ff');
+  cityBillboard('השדרה החמישית', 100, 8.1, -18.42, 9.5, 3.5, '#277e82', '#70ffca');
+  for (let i = 0; i < 6; i++) {
+    brick(74, 0, -29 - i * 0.83, 7.8, (i + 1) * 0.39, 0.83, i % 2 ? '#dc424e' : '#f95a56', { studs: false });
+  }
+
+  // Art Deco towers and a walkable observation deck.
+  cityBuilding(69, -85, 15, 17, 26, sand);
+  cityBuilding(69, -85, 7, 8, 11, stone, 26);
+  cityBuilding(69, -85, 4, 5, 4, sand, 37);
+  mesh(GEO.cyl, mat('#d6e4eb'), world, 69, 44.5, -85, 0.44, 7, 0.44);
+  for (const x of [61.9, 76.1]) brick(x, 26, -85, 0.26, 0.68, 17, '#ba946f', { studs: false });
+  harborSign(world, 'תצפית העיר', 69, 3.5, -76.4, 7.2, 1.5, '#675071');
+  addHarborStop('cityLookout', 69, -73, 'לעלות לתצפית 🛗', () => rideTowerLift(64, 26, -89, 'תצפית העיר', PI + 0.23));
+  addHarborStop('cityStreet', 64, -81, 'לרדת לרחוב 🛗', () => rideTowerLift(69, 0, -69, 'השדרה החמישית'), 26);
+  cityBuilding(103, -87, 10, 15, 31, glass);
+  cityBuilding(103, -87, 8.4, 11, 5, stone, 31);
+  for (let i = 0; i < 4; i++) {
+    const width = 8 - i * 1.63;
+    brick(103, 36 + i * 2, -87, width, 2, width + 1,
+      i % 2 ? '#a7bed0' : '#d1dce7', { studs: false });
+  }
+  mesh(GEO.cyl, mat('#d6e4eb'), world, 103, 47.5, -87, 0.3, 7, 0.3);
+  cityBuilding(79, -112, 13, 9, 27, brickRed);
+  cityBuilding(99, -112, 9, 8, 18, glass);
+
+  for (const [i, x] of [62, 72.6, 83.2, 102].entries()) {
+    const h = 8.4 + (i % 3) * 1.6;
+    cityBuilding(x, 46, 7.6, 7, h, i % 2 ? sand : brickRed);
+    brick(x, h, 46, 8.2, 0.43, 7.6, '#75616a', { studs: false });
+    mesh(GEO.box, mat('#43314b'), world, x, 1.79, 49.56, 1.51, 2.59, 0.16);
+    mesh(GEO.box, mat('#d1ae8a'), world, x, 3.13, 49.65, 2.48, 0.30, 0.38);
+    for (let j = 0; j < 3; j++) {
+      brick(x, 0, 51.2 - j * 0.50, 2.35, 0.22 * (j + 1), 0.50, '#b29383', { studs: false });
+    }
+    if (i % 2 === 0) {
+      mesh(GEO.cyl, mat('#815841'), world, x + 1.6, h + 1.63, 44.4, 2.25, 2.1, 2.25);
+      mesh(GEO.cone, mat('#4b4e68'), world, x + 1.6, h + 2.94, 44.4, 2.52, 0.68, 2.52);
+    }
+  }
+  // Keep the established roof bridge connected to the two roofs.
+  cityBuilding(64, 30, 8, 8, 8, stone);
+  cityBuilding(88, 40, 8, 8, 8, sand);
+  cityBuilding(102, 30, 10, 10, 12, brickRed);
+
+  brick(74, 0.025, 77, 26, 0.095, 34, '#559e62', { solid: false });
+  brick(74, 0.13, 77, 2.8, 0.05, 31, '#d8bd92', { solid: false, studs: false });
+  brick(74, 0.13, 80, 23, 0.05, 2.75, '#d8bd92', { solid: false, studs: false });
+  for (const [x, z] of [[64,68],[81,69],[65,85],[82,88],[67,91],[83,74]]) tree(x, z, 0.9);
+  for (const x of [70, 78]) {
+    mesh(GEO.box, mat('#965f43'), world, x, 0.51, 84.5, 2.5, 0.19, 0.83);
+    mesh(GEO.box, mat('#ad7451'), world, x, 0.87, 84.16, 2.5, 0.48, 0.15);
+  }
+  mesh(GEO.cyl, mat('#807f9d'), world, 74, 0.31, 88, 4.9, 0.44, 4.9);
+  mesh(GEO.cyl, mat('#59c8e4', false, { shininess: 125 }), world, 74, 0.55, 88, 4.18, 0.11, 4.18);
+  mesh(GEO.cyl, mat('#adb4ca'), world, 74, 0.79, 88, 0.74, 0.44, 0.74);
+  mesh(GEO.sph, mat('#96e5f2', false, { shininess: 125 }), world, 74, 1.03, 88, 1.08, 0.30, 1.08);
+  harborSign(world, 'סנטרל פארק', 79, 2.5, 61, 7.0, 1.3, '#376954', PI);
+  cityBuilding(101, 74, 11, 17, 17, stone);
+  cityBuilding(103, 107, 11, 10, 26, glass);
+
+  for (const [x, z] of [[57.8,-11],[57.8,12],[87,-10],[86,-34],[96,-11],[86,18],[59,56],[87,59],[96,-59]]) {
+    mesh(GEO.cyl, mat('#304151'), world, x, 1.65, z, 0.22, 3.3, 0.22);
+    mesh(GEO.sph, mat('#ffeab4', false, { emissive: 0xffc973 }), world, x, 3.33, z, 0.53, 0.46, 0.53).castShadow = false;
+  }
+  for (const [x, z] of [[57,-12],[87.7,-1.6],[96.2,-50.5]]) {
+    mesh(GEO.box, mat('#313746'), world, x, 2.65, z, 0.46, 1.05, 0.36);
+    for (const [i, color] of ['#70dfa4', '#c4a361', '#a95055'].entries()) {
+      const light = mat(color, false, { emissive: color, emissiveIntensity: i === 0 ? 0.72 : 0.14 });
+      mesh(GEO.sph, light, world, x, 2.35 + i * 0.29, z + 0.18, 0.25, 0.25, 0.15).castShadow = false;
+    }
+  }
+  for (const route of [cityTaxiRoute(52, 114, -105, -56), cityTaxiRoute(52.5, 113.5, -53.5, -4.5)]) {
+    for (const phase of [0.06, 0.44, 0.78]) addCityTaxi(route, phase);
+  }
+  updateExploreCity(0);
+}
+
+function updateExploreCity(dt) {
+  for (const car of CITY.taxis) {
+    car.phase = (car.phase + 7 * dt / car.route.getLength()) % 1;
+    const point = car.route.getPoint(car.phase);
+    const ahead = car.route.getPoint((car.phase + 0.002) % 1);
+    car.taxi.position.set(point.x, 0, point.y);
+    car.taxi.rotation.y = Math.atan2(ahead.x - point.x, ahead.y - point.y);
+  }
+  for (const [i, { trim, glow }] of CITY.signs.entries()) {
+    trim.color.copy(glow).multiplyScalar(0.83 + Math.sin(time * 2.2 + i * 0.81) * 0.17);
+  }
+}
+
 // ---------------------------------------------------------------- build the island
 function buildWorld() {
   // sea + island
@@ -1125,7 +1429,7 @@ function buildWorld() {
   const island = new THREE.Mesh(new THREE.BoxGeometry(240, 3, 240), [sideM, sideM, top, sideM, sideM, sideM]);
   island.position.y = -1.5; island.receiveShadow = true; world.add(island);
   groundPatch(-120, -45, -120, 120, '#ecd69a');   // beach (west)
-  groundPatch(45, 120, -120, 120, '#9aa1ab');     // city (east)
+  if (!freeExplore) groundPatch(45, 120, -120, 120, '#9aa1ab');     // city (east)
   groundPatch(-4, 4, -40, 38, '#f2f2f2');          // white path in park
   groundPatch(-45, 45, -4, 4, '#f2f2f2');
 
@@ -1198,7 +1502,8 @@ function buildWorld() {
   // ===== CITY (east) =====
   makeGiant({ name: 'הענק הירוק', color: 'green', main: '#43a047', dark: '#2e7d32', light: '#c8e6c9', x: 80, z: 0, yaw: -PI / 2, buildOff: [6, 9], gold: 'gGreen' });
   const blds = [[60, -30, 8, 8, 10, '#adb5bd'], [74, -34, 8, 8, 14, '#74c0fc'], [100, -24, 10, 8, 8, '#ffd8a8'], [102, 30, 10, 10, 12, '#e9ecef'], [64, 30, 8, 8, 8, '#ced4da'], [88, 40, 8, 8, 8, '#ced4da'], [60, 70, 10, 10, 6, '#ffc9c9'], [100, 75, 10, 10, 16, '#b2f2bb'], [62, -70, 8, 8, 9, '#d0bfff']];
-  blds.forEach(b => brick(b[0], 0, b[1], b[2], b[4], b[3], b[5], { windows: true }));
+  if (freeExplore) buildExploreCity();
+  else blds.forEach(b => brick(b[0], 0, b[1], b[2], b[4], b[3], b[5], { windows: true }));
   buildAvengersTower();
   // stairs onto roof A (64,30 h8) and build-pile bridge to roof B (88,40 h8) -> gold 8
   for (let i = 0; i < 15; i++) brick(68.4, 0, 12.5 + i, 1.8, 8 / 15 * (i + 1), 1, i % 2 ? '#ffa94d' : '#ffc078');
@@ -1212,7 +1517,7 @@ function buildWorld() {
   addSilver('s2', 100, 0, -48, 1, 3, 7, [0, 4.5]);
   studRing(105, -48, 1.8, 10, 0.7, 100); addStud(105, 0.7, -48, 1000, null, 'alleyBlue');
   // cars (decor)
-  [[58, 8, '#ff6b6b'], [70, -10, '#4dabf7'], [104, 6, '#ffd43b'], [86, -54, '#69db7c']].forEach(([x, z, c]) => {
+  if (!freeExplore) [[58, 8, '#ff6b6b'], [70, -10, '#4dabf7'], [104, 6, '#ffd43b'], [86, -54, '#69db7c']].forEach(([x, z, c]) => {
     brick(x, 0.4, z, 3.6, 0.8, 1.8, c, { studs: false }); brick(x - 0.3, 1.2, z, 2, 0.7, 1.6, '#c5f6fa', { studs: false, solid: false });
     for (const [dx, dz] of [[-1.1, 0.95], [1.1, 0.95], [-1.1, -0.95], [1.1, -0.95]]) mesh(GEO.cyl, mat('#222'), world, x + dx, 0.4, z + dz, 0.8, 0.3, 0.8).rotation.x = PI / 2;
   });
@@ -1458,18 +1763,19 @@ function towerTreasureStep() {
     return {x,y:0,z:z-4.8};
   return {x,y:0,z:z+9.7};
 }
-function rideTowerLift(x,y,z) {
+function rideTowerLift(x,y,z,name,yaw) {
   if (P.assembly) return;
   sfx(330,0.32,'sine',0.065,660);
   burstSparkle(P.pos.x,P.pos.y+1,P.pos.z,14,['#98ecff','#f4ffff']);
   P.pos.set(x,y,z); P.vel.set(0,0,0); P.prevY=y;
   P.onGround=P.wasGround=true;
   camTarget.set(x,y+P.h*0.75,z);
-  indoorView=y===TOWER.roof?0:1;
+  if (yaw !== undefined) { camYaw = yaw; P.yaw = yaw + PI; }
   BUD.sayT=0; BUD.adviceAt=time+2.5;
   updateTowerView(0);
+  indoorView=TOWER.room?1:0;
   burstSparkle(x,y+0.7,z,26,['#98ecff','#f4ffff','#8bbcff']);
-  toast(y===TOWER.roof?'מנחת המגדל ✨':y===TOWER.lab?'מעבדת החליפות':'לובי מגדל הנוקמים');
+  toast(name || (y===TOWER.roof?'מנחת המגדל ✨':y===TOWER.lab?'מעבדת החליפות':'לובי מגדל הנוקמים'));
 }
 function updateTowerView(dt) {
   const {x,z,lab,roof} = TOWER;
@@ -2603,7 +2909,10 @@ function updatePlayer(dt) {
     if (P.onGround) {
       P.vel.y = hulk ? 12.5 : c.jump;
       if (hulk) { showHulkPulse(P.pos.y); sfx(205, 0.25, 'triangle', 0.065, 550); }
-      else sfx(420, 0.12, 'square', 0.04, 300);
+      else if (c.id === 'greenHulk') {
+        showHulkPulse(P.pos.y, '#a5ed74');
+        sfx(145, 0.19, 'triangle', 0.06, 410);
+      } else sfx(420, 0.12, 'square', 0.04, 300);
     }
     else if (c.dbl && P.jumps > 0) { P.vel.y = c.jump * 0.92; P.jumps--; burstSparkle(P.pos.x, P.pos.y, P.pos.z, 8, ['#bfefff', '#ffffff']); sfx(640, 0.12, 'sine', 0.05, 400); }
   }
@@ -2678,6 +2987,7 @@ function updatePlayer(dt) {
   updateAssembly(dt);
   if ((hulk || c.id === 'greenHulk') && !startedGrounded && P.onGround && incomingY < -5) {
     showHulkPulse(P.pos.y,hulk?'#9adcf6':'#a5ed74');
+    if (c.id === 'greenHulk') burstSparkle(P.pos.x, P.pos.y + 0.12, P.pos.z, 12, ['#b8f982', '#ffe6a5', '#70c96a']);
     sfx(112, 0.24, 'sine', 0.085, -55);
   }
   boosterRingTime = Math.max(0, boosterRingTime - dt);
@@ -2874,6 +3184,8 @@ const explorePlaces = [
   { name: 'תיאטרון הצדפים', x: theater.x, z: theater.z + 8, yaw: 0, color: '#ffa6df' },
   { name: 'קרוסלת האלמוגים', x: carousel.x + 1, z: carousel.z - 8, yaw: PI, color: '#ffb970' },
   { name: 'מגדל הנוקמים', x: TOWER.x, z: TOWER.z + 13, yaw: 0, color: '#9dbdff' },
+  CITY.plaza,
+  CITY.park,
 ];
 let miniBg = null, miniT = 0;
 function drawMini(canvas = mini) {
@@ -2884,6 +3196,11 @@ function drawMini(canvas = mini) {
   if (!miniBg) {
     miniBg = document.createElement('canvas'); miniBg.width = miniBg.height = 150; const g = miniBg.getContext('2d');
     g.fillStyle = '#5cb85c'; g.fillRect(0, 0, 150, 150); g.fillStyle = '#ecd69a'; g.fillRect(0, 0, X(-45), 150); g.fillStyle = '#9aa1ab'; g.fillRect(X(45), 0, 150, 150);
+    if (CITY.ground) {
+      g.drawImage(CITY.ground.image, X(CITY.west), 0, 150 - X(CITY.west), 150);
+      g.fillStyle = '#559e62';
+      g.fillRect(X(61), Z(60), 26 * s, 34 * s);
+    }
     g.strokeStyle = '#4bb8bc'; g.lineWidth = 3.4; g.lineJoin = 'round'; g.beginPath();
     harborRoad.forEach(([x, z], i) => {
       if (i === 0) g.moveTo(X(x), Z(z)); else g.lineTo(X(x), Z(z));
@@ -3019,6 +3336,10 @@ function startPlay() {
   if (!started || pickSel !== P.ci || !P.m) setCharacter(pickSel, started);
   if (!started) {
     started = true;
+    if (freeExplore) {
+      travelToPlace(CITY.plaza);
+      camPitch = 0.15;
+    }
     if (BUD.guide) setBuddyTarget(findBuddyTarget());
     if (BUD.step) {
       camYaw = Math.atan2(P.pos.x - BUD.step.x, P.pos.z - BUD.step.z);
@@ -3116,14 +3437,22 @@ let last = performance.now(), nextShadow = 0;
 function frame(now) {
   const dt = Math.min(1 / 30, (now - last) / 1000); last = now; time += dt;
   readInput();
+  if (freeExplore && (state === 'play' || state === 'menu')) updateExploreCity(dt);
   if (state === 'play') {
     updatePlayer(dt); updateWorld(dt); updateBuddy(dt); updateCamera(dt); updateBuddyGuide();
     miniT -= dt; if (miniT <= 0) { drawMini(); miniT = 0.1; }
   } else {
     // menu: slow orbit around the island
     if (!started) {
-      const a = time * 0.08; camera.position.set(Math.sin(a) * 70, 38, Math.cos(a) * 70); camera.lookAt(0, 0, 0);
-      sun.position.set(30, 60, 25); sun.target.position.set(0, 0, 0);
+      const a = time * 0.08;
+      if (freeExplore) {
+        camera.position.set(74 + Math.sin(a) * 14, 18, 25);
+        camera.lookAt(74, 11, -27);
+        sun.position.set(102, 60, 6); sun.target.position.set(74, 0, -24);
+      } else {
+        camera.position.set(Math.sin(a) * 70, 38, Math.cos(a) * 70); camera.lookAt(0, 0, 0);
+        sun.position.set(30, 60, 25); sun.target.position.set(0, 0, 0);
+      }
     }
     for (const gi of giants) { gi.t += dt; gi.m.arms[1].rotation.x = -2.6 + Math.sin(gi.t * 5) * 0.4; }
   }
