@@ -224,7 +224,7 @@
     <div class="pill" id="pGlass" title="זכוכית ים">💎 <bdi dir="ltr"><b id="glassN">0</b>/18</bdi></div>
   </div>
   <div id="charBox"><div id="charName"></div><div id="charPow"></div><button id="bArmor" class="hidden" type="button">להרכיב איירון מן</button><button id="bGrow" class="hidden" type="button">⬆️ לגדול</button><div id="fuelWrap"><div id="fuel"></div></div></div>
-  <canvas id="mini" width="150" height="150" aria-label="מפת האי"></canvas>
+  <canvas id="mini" width="150" height="150" aria-label="מפת העיר"></canvas>
   <div id="buddyHelp">
     <div id="buddyButtons">
       <button id="bGuide" aria-pressed="false" aria-keyshortcuts="H"></button>
@@ -235,7 +235,7 @@
       <div><strong id="guideTitle" role="status"></strong><small id="guideDetail"></small></div>
     </div>
   </div>
-  <div id="topBtns"><button id="bMap" class="hidden" aria-keyshortcuts="H">מפת האי</button><button id="bSwap">החלף דמות</button><button id="bPause">עצירה</button></div>
+  <div id="topBtns"><button id="bMap" class="hidden" aria-keyshortcuts="H">מפת העיר</button><button id="bSwap">החלף דמות</button><button id="bPause">עצירה</button></div>
   <div id="hint"></div>
   <div id="toast"></div>
   <div id="prog"><div id="progIn"></div></div>
@@ -299,10 +299,10 @@
 </div>
 
 <div id="mapMenu" class="ov hidden" aria-labelledby="mapTitle">
-  <h2 id="mapTitle">מפת האי</h2>
+  <h2 id="mapTitle">מפת העיר</h2>
   <p id="mapNote">בחרו מקום כדי להגיע אליו, או חזרו לטיול.</p>
   <div class="explore-map-body">
-    <canvas id="exploreMap" width="300" height="300" role="img" aria-label="מפת האי עם מיקומכם והמקומות שאפשר לבקר בהם"></canvas>
+    <canvas id="exploreMap" width="300" height="300" role="img" aria-label="מפת העיר עם מיקומכם והמקומות שאפשר לבקר בהם"></canvas>
     <div id="explorePlaces"></div>
   </div>
   <div class="row"><button id="bMapBack" class="btn green focusable">חזרה לטיול</button></div>
@@ -1154,6 +1154,7 @@ if (freeExplore) CHARS.push(
     pow:'✨ החזיקו קפיצה כדי לרחף ולעוף', build:buildDoom },
   { id:'venom', name:'ונום', speed:10, jump:14, dbl:true, strong:true, resize:true,
     pow:'מגה ונום פי 60 • קפיצה כפולה', build:buildVenom },
+  { id:'sonic',name:'סוניק',speed:25,jump:15,dbl:true,pow:'⚡ סופר סוניק והיפר סוניק',build:buildSonic },
 );
 const TONY_SUIT = iron({ motion: 'agile', legs: '#b3121b', feet: '#d4a017', hips: '#d4a017', torso: '#b3121b', arms: '#b3121b', hands: '#d4a017', headColor: '#b3121b', gold: '#d4a017' });
 
@@ -1173,6 +1174,192 @@ const MOTION = {
 // Full-body forms share a four-unit rig. Moving the local mounts lets each
 // plate fly into place while the character is still walking or flying.
 const titanHoop = new THREE.TorusGeometry(0.5,0.055,8,32);
+// Sonic keeps one articulated rig across all three forms. The swept quills
+// lift, the shoes stay planted, and the trail follows the route around turns.
+const SONIC_FORMS = [
+  {name:'סוניק', color:'#1454eb', trail:'#47deff', speed:25},
+  {name:'סופר סוניק', color:'#ffcd16', trail:'#ffdf46', speed:55},
+  {name:'היפר סוניק', color:'#eef3ff', trail:'#bc8bff', speed:95}
+];
+const sonicFur=mat('#1454eb',true,{shininess:46,specular:0x475989});
+function buildSonic(){
+  const root=new THREE.Group(),legs=[],arms=[],quills=[];
+  function joint(parent,x=0,y=0,z=0){
+    const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);return g;
+  }
+  const body=joint(root),head=joint(body,0,1.88,0.05);
+  const fur=sonicFur,peach=mat('#ffc48c'),white=mat('#fffdf4'),black=mat('#151b35'),red=mat('#e62438');
+  const oval=(parent,m,...args)=>mesh(GEO.sph,m,parent,...args);
+  oval(body,fur,0,1.09,0,0.62,0.9,0.64);
+  oval(body,peach,0,1.08,0.22,0.47,0.69,0.25);
+  oval(head,fur,0,0,-0.05,1.32,1.26,1.26);
+  for(const [x,y,length] of [[0,0.26,1.28],[-0.37,0.1,1.08],[0.37,0.1,1.08],[-0.31,-0.21,0.91],[0.31,-0.21,0.91],[0,-0.26,0.94]]){
+    const quill=joint(head,x,y,-0.29);
+    mesh(GEO.cone,fur,quill,0,length*0.38,0,0.71,length,0.68);
+    quill.rotation.order='YXZ';
+    quill.rotation.y=-x*1.23;
+    quill.rotation.x=-2.05+y*0.8;
+    quills.push({quill,y});
+  }
+  for(const s of [-1,1]){
+    mesh(GEO.cone,fur,head,s*0.43,0.49,0,0.44,0.6,0.42).rotation.z=-s*0.35;
+    mesh(GEO.cone,peach,head,s*0.45,0.52,0.092,0.29,0.39,0.29).rotation.z=-s*0.35;
+    oval(head,white,s*0.205,0.015,0.46,0.5,0.64,0.31).rotation.z=-s*0.18;
+    oval(head,mat('#007f79'),s*0.155,-0.045,0.611,0.125,0.29,0.069);
+    oval(head,black,s*0.155,-0.06,0.635,0.076,0.21,0.049);
+    oval(head,white,s*0.142,0.012,0.658,0.046,0.061,0.02);
+    oval(head,fur,s*0.18,0.305,0.483,0.63,0.29,0.29).rotation.z=s*0.58;
+    const leg=joint(body,s*0.17,0.81,0);legs.push(leg);
+    mesh(GEO.cyl,fur,leg,0,-0.28,0,0.16,0.63,0.16);
+    mesh(GEO.cyl,white,leg,0,-0.50,0,0.35,0.18,0.34);
+    oval(leg,red,0,-0.643,0.135,0.45,0.33,0.81);
+    oval(leg,white,0,-0.628,0.132,0.465,0.37,0.19);
+    mesh(armorPlate,mat('#ffbf2c'),leg,s*0.208,-0.62,0.12,0.07,0.13,0.14);
+    mesh(armorPlate,white,leg,0,-0.777,0.14,0.414,0.071,0.74);
+    const arm=joint(body,s*0.298,1.35,0);arms.push(arm);
+    mesh(GEO.cyl,peach,arm,s*0.09,-0.29,0,0.14,0.62,0.14).rotation.z=s*0.3;
+    mesh(GEO.cyl,white,arm,s*0.18,-0.56,0,0.34,0.17,0.34);
+    oval(arm,white,s*0.21,-0.76,0.03,0.36,0.39,0.39);
+    oval(arm,white,s*0.08,-0.72,0.14,0.14,0.19,0.17);
+  }
+  oval(head,peach,0,-0.243,0.424,1.02,0.45,0.49);
+  oval(head,black,0,-0.147,0.695,0.2,0.154,0.18);
+  oval(head,black,0.241,-0.325,0.635,0.174,0.029,0.026).rotation.z=0.28;
+  mesh(GEO.cone,fur,head,0,0.264,0.597,0.37,0.393,0.21).rotation.x=PI;
+  function run(pose,t,form){
+    const fast=pose.gait;
+    body.rotation.x+=0.24*fast;body.position.z=-0.28*fast;
+    head.rotation.x-=0.15*fast;
+    const lift=Math.sin(PI*clamp((infusionDuration-racer.flash)/1.25,0,1))*(1-fast);
+    body.position.y+=lift*0.25;
+    head.rotation.x+=lift*0.22;
+    quills.forEach(({quill,y})=>{
+      quill.rotation.x=-2.05+y*0.8+form*0.69+Math.sin(t*9+y)*0.045;
+    });
+    arms.forEach((a,i)=>{
+      a.rotation.x=THREE.MathUtils.lerp(a.rotation.x,1.19+Math.sin(pose.phase+i*PI)*0.19,fast);
+      a.rotation.z=(i?1:-1)*(0.07+fast*0.08+lift*1.12+pose.air*0.25);
+    });
+  }
+  return {root,body,head,arms,legs,run,motion:'agile',h:2.71,r:0.43};
+}
+// Local space keeps all seven stones with the runner even at Hyper speed.
+const infusionDuration=1.55;
+const racer={level:0,charge:0,visual:0,flash:0,velocity:0,from:0};
+function setSonicForm(level,announce=true){
+  racer.from=racer.visual;
+  racer.level=level;
+  racer.flash=announce?infusionDuration:0;
+  if(!announce){
+    racer.visual=level;
+    sonicFur.color.set(SONIC_FORMS[level].color);
+  }else{
+    toast('⚡ '+SONIC_FORMS[level].name,1.25);
+    sfx(260,0.98,'triangle',0.065,990);
+  }
+  refreshPlayerArmor();
+}
+function makeEmeraldOrbit(parent){
+  const orbit=new THREE.Group();
+  parent.add(orbit);
+  const cut=new THREE.LatheGeometry([[0,-0.23],[0.205,0.02],[0.205,0.055],[0.126,0.15],[0,0.15]]
+    .map(([r,y])=>new THREE.Vector2(r,y)),8);
+  const dust=new THREE.OctahedronGeometry(0.059);
+  const stones=[0xff164a,0xffb900,0x00ed79,0x00dfff,0x254aff,0xb12aff,0xffffff].map(color=>{
+    const gem=new THREE.Mesh(cut,new THREE.MeshPhongMaterial({
+      color,flatShading:true,emissive:color,emissiveIntensity:0.27,shininess:18,specular:0xffffff
+    }));
+    orbit.add(gem);
+    pickupGlow(gem,color,0,1.15);
+    const light=new THREE.MeshBasicMaterial({color});
+    const tail=Array.from({length:5},()=>{
+      const dot=new THREE.Mesh(dust,light);
+      orbit.add(dot);return dot;
+    });
+    return {gem,tail};
+  });
+  function place(obj,i,t,scale){
+    const angle=i*2*PI/7+4*t+2.2*t*t;
+    const radius=THREE.MathUtils.smoothstep(t,0,0.24)*(1-THREE.MathUtils.smoothstep(t,0.77,1.15));
+    obj.position.set(1.64*Math.cos(angle)*radius,1.47*Math.sin(angle)*radius,
+      0.34+radius*(0.63*Math.cos(angle)+0.28*Math.sin(angle)));
+    obj.scale.setScalar(scale*Math.min(1,radius*2));
+    obj.rotation.set(0.28,6*t+i,-0.26*Math.cos(angle));
+  }
+  return t=>{
+    orbit.visible=t<1.25;
+    if(!orbit.visible)return;
+    orbit.position.copy(P.pos);orbit.position.y+=1.57;
+    orbit.rotation.y=camYaw;
+    stones.forEach(({gem,tail},i)=>{
+      place(gem,i,t,1);
+      tail.forEach((dot,j)=>place(dot,i,t-(j+1)*0.018,1-j*0.16));
+    });
+  };
+}
+const speedRibbon=(()=>{
+  const group=new THREE.Group(); scene.add(group); group.visible=false;
+  const paths=Array.from({length:3},()=>{
+    const geo=new THREE.BufferGeometry(),pos=new THREE.BufferAttribute(new Float32Array(16*6),3);
+    geo.setAttribute('position',pos);
+    const indices=[];
+    for(let i=0;i<30;i+=2)indices.push(i,i+1,i+2,i+1,i+3,i+2);
+    geo.setIndex(indices);
+    const strip=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({transparent:true,opacity:0.77,depthWrite:false,side:THREE.DoubleSide}));
+    strip.frustumCulled=false;group.add(strip);return strip;
+  });
+  const history=Array.from({length:16},()=>new THREE.Vector3());
+  const ring=new THREE.Mesh(titanHoop,new THREE.MeshBasicMaterial({transparent:true,color:'#ffffff',depthWrite:false}));
+  group.add(ring);
+  const targetColor=new THREE.Color();
+  let orbit;
+  function update(dt,speed){
+    const active=P.c.id==='sonic';
+    if(!active){group.visible=false;return;}
+    const level=racer.level;
+    const before=racer.flash;
+    racer.flash=Math.max(0,before-dt);
+    const t=infusionDuration-racer.flash;
+    if(racer.flash && !orbit)orbit=makeEmeraldOrbit(group);
+    if(orbit)orbit(t);
+    const mix=THREE.MathUtils.smoothstep(t,0.85,1.22);
+    racer.visual=THREE.MathUtils.lerp(racer.from,level,mix);
+    const form=SONIC_FORMS[level];
+    sonicFur.color.set(SONIC_FORMS[Math.round(racer.from)].color).lerp(targetColor.set(form.color),mix);
+    if(level===2 && mix===1){
+      sonicFur.color.setHSL((time*0.37)%1,0.82,0.89);
+      sonicFur.emissive.setHSL((time*0.37+0.18)%1,0.75,0.16);
+    }else sonicFur.emissive.setHex(racer.visual>0.5?0x623100:0x000000);
+    const pulse=Math.max(0,1-Math.abs(t-1.13)/0.29);
+    sonicFur.emissive.lerp(targetColor.setHex(0xffffff),pulse*0.85);
+    if(before>0.45 && racer.flash<=0.45){
+      burstSparkle(P.pos.x,P.pos.y+1.5,P.pos.z,36,[form.trail,'#ffffff',form.color]);
+      sfx(740+level*110,0.36,'sine',0.085,1400);
+    }
+    if(!group.visible||history[0].distanceTo(P.pos)>8)for(const point of history)point.copy(P.pos);
+    group.visible=true;
+    const blend=1-Math.exp(-dt*75);
+    for(let i=15;i>0;i--)history[i].lerp(history[i-1],blend);
+    history[0].copy(P.pos);
+    paths.forEach((strip,k)=>{
+      strip.visible=speed>8;
+      if(!strip.visible)return;
+      const pos=strip.geometry.attributes.position;
+      strip.material.color.set(level===2?['#ff76c9','#7efcff','#fff19d'][k]:k===1?'#ffffff':SONIC_FORMS[level].trail);
+      for(let i=0;i<16;i++){
+        const p=history[i],offset=(k-1)*0.26,w=0.078*(1-i/15);
+        for(let j=0;j<2;j++)pos.setXYZ(i*2+j,p.x+Math.cos(P.yaw)*offset,p.y+0.8+k*0.23+(j?1:-1)*w,p.z-Math.sin(P.yaw)*offset);
+      }
+      pos.needsUpdate=true;
+    });
+    ring.visible=t>1.1 && racer.flash>0;ring.material.opacity=racer.flash*1.9;
+    ring.position.copy(P.pos);ring.position.y+=1.25;
+    ring.scale.setScalar(0.5+(t-1.1)*13);
+    ring.rotation.y=camYaw;ring.material.color.set(SONIC_FORMS[level].trail);
+  }
+  return {update};
+})();
+
 const titanGlass = new THREE.MeshPhongMaterial({color:0x70eaff,transparent:true,opacity:0.23,depthWrite:false,shininess:95});
 // The curved tip and the wide jaw share one continuous profile.
 const strongStarHead = (() => {
@@ -1446,7 +1633,7 @@ function animateCharacter(model, dt, frame) {
   const greenHulk = model.motion === 'greenHulk';
   const pose = model.pose ||= { phase: 0, gait: 0, air: 0, flight: 0, impact: 0, vy: 0, airborne: false };
   const glide = 1 - Math.exp(-dt * 13);
-  const stepSpeed = Math.min(frame.speed, 12);
+  const stepSpeed = Math.min(frame.speed, model.run ? 19 : 12);
   pose.phase = (pose.phase + stepSpeed * dt * 1.27 * style.pace) % (2 * PI);
   pose.gait += ((frame.ground ? clamp(stepSpeed / 6.8, 0, 1) : 0) - pose.gait) * glide;
   pose.air += ((frame.ground ? 0 : 1) - pose.air) * glide;
@@ -1520,6 +1707,7 @@ function animateCharacter(model, dt, frame) {
     model.tie.rotation.x = -0.13 - 0.29 * pose.gait - 0.13 * idle;
   }
   if (model.cape) model.cape.rotation.x = 0.16 + 0.40 * pose.gait + 0.72 * flying + idle * 0.06;
+  model.run?.(pose,time,racer.visual);
   model.titanMotion?.(pose,time,frame.cheer,glide);
   blinkModel(model, frame.buddy ? 0.7 : 0);
   if (model.flames) model.flames.forEach((flame, i) => {
@@ -3484,13 +3672,13 @@ function updateFollower(f, dt) {
   f.m.root.scale.setScalar(sc);
   // Offsets grow with the player's size and the follower's own size.
   const unit = 2.2 + Math.max(0, P.r - 0.6) + (f.ground ? 0 : sc * 0.6);
-  const side = f.side * unit, back = f.back * unit + (f.ground ? 0 : 2);
+  const side = f.side * unit, back = f.back * unit + (f.ground ? 0 : 2) + racer.velocity*0.18;
   const goal = new THREE.Vector3(pp.x - Math.sin(P.yaw) * back - Math.cos(P.yaw) * side, f.ground ? 0 : pp.y,
     pp.z - Math.cos(P.yaw) * back + Math.sin(P.yaw) * side);
   if (arriving || f.pos.distanceTo(goal) > 30 + unit * 2) f.pos.copy(goal);
   const xBefore = f.pos.x, yBefore = f.pos.y, zBefore = f.pos.z;
   const dv = goal.clone().sub(f.pos), dist = dv.length();
-  const spd = dist > 4 ? 24 : dist > 0.8 ? (f.ground ? 8 : 12) : 0;
+  const spd = dist > 4 ? Math.max(24, racer.velocity*1.12) : dist > 0.8 ? (f.ground ? 8 : 12) : 0;
   const moving = spd > 0 && dist > 0.05;
   if (moving) { f.pos.addScaledVector(dv.normalize(), Math.min(dist, spd * dt)); f.yaw = lerpAngle(f.yaw, Math.atan2(dv.x, dv.z), Math.min(1, dt * 10)); }
   else f.yaw = lerpAngle(f.yaw, f.ground ? P.yaw : Math.atan2(pp.x - f.pos.x, pp.z - f.pos.z), dt * 4);
@@ -3662,7 +3850,7 @@ function updateBuddy(dt) {
   const pp = P.pos;
   const budScale = BUDDY_HEIGHT[BUD.kind] / BUD.m.h * buddyGrow();
   BUD.m.root.scale.setScalar(budScale);
-  if (BUD.pos.distanceTo(pp) > 24 + Math.max(0, P.r - 0.6) * 3) BUD.pos.copy(pp);
+  if (BUD.pos.distanceTo(pp) > 24 + racer.velocity*0.4 + Math.max(0, P.r - 0.6) * 3) BUD.pos.copy(pp);
   BUD.cheerT = Math.max(0, BUD.cheerT - dt);
   BUD.sayT -= dt;
   if (BUD.target && BUD.target.done()) {
@@ -3712,13 +3900,13 @@ function updateBuddy(dt) {
     const fraction = distance > 6 ? 6 / distance : 1;
     goal = new THREE.Vector3(pp.x + dx * fraction, pp.y, pp.z + dz * fraction);
   } else {
-    const extra = Math.max(0, P.r - 0.6) + budScale * 0.6, side = 2.2 + extra, back = 2 + extra;
+    const extra = Math.max(0, P.r - 0.6) + budScale * 0.6, side = 2.2 + extra, back = 2 + extra + racer.velocity*0.18;
     goal = new THREE.Vector3(pp.x - Math.sin(P.yaw) * back + Math.cos(P.yaw) * side, pp.y,
       pp.z - Math.cos(P.yaw) * back - Math.sin(P.yaw) * side);
   }
   const xBefore = BUD.pos.x, yBefore = BUD.pos.y, zBefore = BUD.pos.z;
   const dv = goal.clone().sub(BUD.pos), dist = dv.length();
-  const spd = (tgt || tgtSet) ? 15 : dist > 4 ? 24 : dist > (BUD.step ? 0.3 : 0.8) ? 13 : 0;
+  const spd = (tgt || tgtSet) ? 15 : dist > 4 ? Math.max(24,racer.velocity*1.12) : dist > (BUD.step ? 0.3 : 0.8) ? 13 : 0;
   const moving = spd > 0 && dist > 0.05;
   BUD.waitT = BUD.step && !moving ? BUD.waitT + dt : 0;
   if (moving) { BUD.pos.addScaledVector(dv.normalize(), Math.min(dist, spd * dt)); BUD.yaw = lerpAngle(BUD.yaw, Math.atan2(dv.x, dv.z), Math.min(1, dt * 10)); }
@@ -3752,6 +3940,8 @@ function setCharacter(i, keepPos) {
   P.ci = (i + CHARS.length) % CHARS.length; P.c = CHARS[P.ci]; P.armor = 0;
   P.grow = 0; P.growAnim = null; P.growScale = 1; superAura.visible = titanScan.visible = false;
   P.m = P.c.build(); scene.add(P.m.root);
+  racer.charge=racer.velocity=0;
+  if(P.c.id==='sonic')setSonicForm(!started ? requestedForm : 0,false);
   P.r = P.m.r; P.h = P.m.h;
   applyBaseGrow();
   setupBuddy();
@@ -4091,6 +4281,17 @@ const transformAction = () => P.c.suit ? ARMOR_ACTIONS[P.armor] : P.c.shift === 
 
 function refreshPlayerArmor() {
   const tony = P.c.suit;
+  if(P.c.id==='sonic'){
+    const form=SONIC_FORMS[racer.level], next=SONIC_FORMS[(racer.level+1)%3];
+    $('charName').textContent=form.name;
+    $('charPow').textContent='⚡ '+form.speed+' מ׳ לשנייה • קפיצה כפולה';
+    $('bArmor').classList.add('hidden');
+    refreshGrowButton();
+    $('tAct').textContent=['סופר','היפר','רגיל'][racer.level];
+    if(!touchMode)$('charPow').textContent+= ' • '+actName()+' '+next.name;
+    return;
+  }
+  if(!cosmic.ready)$('tAct').textContent='פעולה';
   $('charName').textContent = canGrow() && P.grow ? growNameAt(P.grow) : tony ? ARMOR_NAMES[P.armor] : P.c.name;
   $('charPow').textContent = P.m.base && P.c.id==='patrick' ? '💥 קפצו כדי להרעיד את העיר' :
     P.m.base ? (isHulkbuster() ? '🚀 החזיקו קפיצה להפעלת המנועים' : '🫧 קפיצה כפולה וריחוף') :
@@ -4392,7 +4593,7 @@ const soundSettings = GameTools.audioSettings();
 const padViewer = GameTools.gamepadView([
   ['סטיק שמאלי / חיצים','תנועה'],['סטיק ימני','סיבוב והטיית מצלמה'],['A','קפיצה / טיסה'],
   ['X','פעולה'],['B','הלק באסטר: לגדול (אחרים: פעולה)'],['Y','בחירת דמות'],['LB / LT · RB / RT','דמות קודמת / הבאה'],
-  ...(freeExplore ? [['View','מפת האי']] : [['View','הדרכה'],['R3','בקשת עזרה']]),
+  ...(freeExplore ? [['View','מפת העיר']] : [['View','הדרכה'],['R3','בקשת עזרה']]),
   ['Menu','עצירה'],
 ]);
 const MUTED = /[?&]mute\b/.test(location.search);
@@ -4594,7 +4795,7 @@ function updateCosmic(dt) {
   const ready=!!P.m.emitters?.length && !P.growAnim && !P.assembly;
   if(ready!==cosmic.ready){
     cosmic.ready=ready;
-    $('tAct').textContent=ready?'לייזר':'פעולה';
+    if(P.c.id!=='sonic')$('tAct').textContent=ready?'לייזר':'פעולה';
     $('tAct').classList.toggle('charged',ready);
   }
   if(ready && pressed('act') && cosmic.time>=3.6){
@@ -4694,14 +4895,21 @@ function updatePlayer(dt) {
   let mx = rx * move.x + fx * move.y, mz = rz * move.x + fz * move.y;
   const len = Math.hypot(mx, mz);
   const big = growSize();
-  const spd = (hulk ? 8 : c.speed * (P.armor === 1 ? 1.15 : 1)) * Math.min(2.5 + megaAmount()*4, 1 + (big - 1) * 0.1) * (P.flying && c.flyFast ? 1.4 : 1);
+  const sonic=c.id==='sonic';
+  if(sonic && pressed('act'))setSonicForm((racer.level+1)%3);
+  if(sonic){
+    racer.charge=len>0.08?Math.min(1,racer.charge+dt*1.55):0;
+  }
+  const sonicSpeed=cameraRoom?9:12+(SONIC_FORMS[racer.level].speed-12)*racer.charge;
+  const spd = sonic?sonicSpeed:(hulk ? 8 : c.speed * (P.armor === 1 ? 1.15 : 1)) * Math.min(2.5 + megaAmount()*4, 1 + (big - 1) * 0.1) * (P.flying && c.flyFast ? 1.4 : 1);
   const locked = harbor.liftTime > 0 || !!P.assembly;
   P.vel.x = locked ? 0 : mx * spd;
   P.vel.z = locked ? 0 : mz * spd;
   const moving = !locked && len > 0.08;
   if (moving) { P.yaw = lerpAngle(P.yaw, Math.atan2(mx, mz), Math.min(1, dt * 12)); }
+  else if(sonic && racer.flash>0) P.yaw=lerpAngle(P.yaw,camYaw,1-Math.exp(-dt*9));
   // gentle auto-camera behind player while walking
-  if (moving && time - lastCamInput > 1.5 && Math.abs(camInput) < 0.01) camYaw = lerpAngle(camYaw, P.yaw + PI, dt * 0.8 * len);
+  if (moving && !sonic && time - lastCamInput > 1.5 && Math.abs(camInput) < 0.01) camYaw = lerpAngle(camYaw, P.yaw + PI, dt * 0.8 * len);
   if (!locked && pressed('jump')) {
     if (P.onGround) {
       P.vel.y = (hulk ? 12.5 : c.jump) * Math.min(3.5, 1 + (big - 1) * 0.2);
@@ -4722,8 +4930,13 @@ function updatePlayer(dt) {
   if (c.float && held.jump && P.vel.y < -2.5 && !P.onGround) P.vel.y = -2.5;
   if (webZip.target && !locked) propelWebZip(dt);
   const incomingY = P.vel.y;
-  P.prevY = P.pos.y; P.pos.addScaledVector(P.vel, dt);
-  collideWorld(P);
+  // Resolve short steps at Hyper speed so even thin walls still block movement.
+  const steps=sonic?Math.max(1,Math.ceil(Math.hypot(P.vel.x,P.vel.z)*dt/0.39)):1;
+  for(let i=0;i<steps;i++){
+    P.prevY=P.pos.y;
+    P.pos.addScaledVector(P.vel,dt/steps);
+    collideWorld(P);
+  }
   if (!freeExplore) {
     P.pos.x = clamp(P.pos.x, -117, 117); P.pos.z = clamp(P.pos.z, -117, 117);
   }
@@ -4749,7 +4962,7 @@ function updatePlayer(dt) {
     const close = Math.hypot(P.pos.x - it.o.x, P.pos.z - it.o.z) < (it.kind === 'silver' ? 3.2 : 2.25) + growExtra();
     nearbyTime = close && it.o === nearbyObject ? nearbyTime + dt : 0;
     const auto = nearbyTime >= 0.25 && !nearbyActivated;
-    const activate = pressed('act') || auto;
+    const activate = (!sonic && pressed('act')) || auto;
     if (it.kind === 'harbor') {
       hint = `התקרבו כדי ${it.o.label}`;
       if (activate) { nearbyActivated = true; it.o.enter(); }
@@ -4833,6 +5046,8 @@ function updatePlayer(dt) {
     float: P.c.float && held.jump && P.vel.y < 0,
     building: !!pile && pile.progress > 0, cheer: P.celebrate > 0 && P.onGround && velocity < 1,
   });
+  racer.velocity+=((P.c.id==='sonic'?Math.min(95,velocity):0)-racer.velocity)*(1-Math.exp(-dt*7));
+  speedRibbon.update(dt,velocity);
   updateWebLine();
   $('fuelWrap').style.visibility = canFly() ? 'visible' : 'hidden'; $('fuel').style.width = P.fuel + '%';
 }
@@ -4951,7 +5166,7 @@ const buddyBubbleAnchor = new THREE.Vector3();
 function updateBuddyBubble() {
   const bubble = $('bubble2');
   const marker = $('buddyFollowMark');
-  const showSpeech = BUD.sayT > 0 && !cosmic.pose;
+  const showSpeech = BUD.sayT > 0 && !cosmic.pose && racer.velocity<15;
   $('toast').classList.toggle('giant-size', giantWalk());
   if (state !== 'play' || !BUD.m || P.assembly || (!showSpeech && !BUD.target)) {
     bubble.classList.add('hidden');
@@ -4962,7 +5177,7 @@ function updateBuddyBubble() {
   const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
   const margin = Math.min(145, innerWidth * 0.44);
   const narrow = innerWidth <= 510 && innerHeight > innerWidth;
-  const roomDock = freeExplore && (touchMode || !!cameraRoom || giantWalk());
+  const roomDock = freeExplore && (P.c.id==='sonic' || touchMode || !!cameraRoom || giantWalk());
   const docked = roomDock || Math.abs(v.z) > 1 || x < margin || x > innerWidth - margin ||
     y < (narrow ? innerHeight * 0.64 : Math.min(260, innerHeight * 0.44)) || y > innerHeight * 0.73;
   const showMarker = BUD.target && (!showSpeech || docked) && Math.abs(v.z) <= 1
@@ -5207,14 +5422,19 @@ function updateCamera(dt) {
     indoorTarget.y = THREE.MathUtils.lerp(indoorTarget.y, room.y + 1.15, blend);
     indoorTarget.z = THREE.MathUtils.lerp(indoorTarget.z, room.z, blend);
   }
-  camTarget.lerp(indoorTarget, 1 - Math.exp(-dt * 10));
+  const dash=racer.velocity/95;
+  if(P.c.id==='sonic' && !room){
+    indoorTarget.x+=P.vel.x*0.034;
+    indoorTarget.z+=P.vel.z*0.034;
+  }
+  camTarget.lerp(indoorTarget, 1-Math.exp(-dt*(10+dash*34)));
   const pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(camPitch,0.045,cosmic.pose), clamp(camPitch + 0.53, 0.78, 1.10), indoorView);
   const roomSpan = room ? Math.max(room.halfX, room.halfZ) : 6.45;
   const wideDistance = (6 + roomSpan * 1.27) * (portrait ? 1.11 : 1) * clamp(camZoom, 0.87, 1.2);
   const framing = clamp((0.74+(growCfg()?.titan?0.09*mega:0))/camera.aspect,1,2.8);
   const fit = (P.c.resize || growCfg()?.titan) ? clamp((growSize()-2)/14,0,1) : 0;
   const zoom = THREE.MathUtils.lerp(camZoom,framing*clamp(camZoom,0.95,1.25),fit);
-  const d = THREE.MathUtils.lerp(camDist*zoom*(1+cosmic.pose*(portrait?0.25:0.22)), wideDistance, indoorView);
+  const d = THREE.MathUtils.lerp(camDist*zoom*(1+dash*0.45+cosmic.pose*(portrait?0.25:0.22)), wideDistance, indoorView);
   let radius=0;
   if(freeExplore){
     aerialView = d > (aerialView ? 112 : 135);
@@ -5230,7 +5450,7 @@ function updateCamera(dt) {
     const far=cosmic.pose>0?Math.max(2500,d*5):Math.max(500,Math.ceil((d+range+170)/250)*250);
     if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
   }
-  const fov = THREE.MathUtils.lerp(portrait ? 64 : 58, portrait ? 72 : 64, indoorView);
+  const fov = THREE.MathUtils.lerp((portrait ? 64 : 58)+dash*13, portrait ? 72 : 64, indoorView);
   if (Math.abs(camera.fov - fov) > 0.025) { camera.fov = fov; camera.updateProjectionMatrix(); }
   camera.position.set(camTarget.x + Math.sin(camYaw) * Math.cos(pitch) * d, camTarget.y + Math.sin(pitch) * d, camTarget.z + Math.cos(camYaw) * Math.cos(pitch) * d);
   if (camera.position.y < 0.6) camera.position.y = 0.6;
@@ -5415,6 +5635,7 @@ function openExploreMap() {
 function travelToPlace({ x, z, yaw }) {
   clearAssembly();
   clearWebZip();
+  racer.charge=racer.velocity=0;
   P.pos.set(x, 0, z); P.vel.set(0, 0, 0); P.prevY = 0;
   P.onGround = P.wasGround = true; P.flying = false; P.jumps = 1;
   camYaw = yaw; P.yaw = yaw + PI;
@@ -5434,15 +5655,15 @@ function travelToPlace({ x, z, yaw }) {
 }
 function configureFreeExplore() {
   document.body.classList.add('free-explore');
-  document.title = $('menuTitle').textContent = 'טיול חופשי באי';
+  document.title = $('menuTitle').textContent = 'טיול חופשי בעיר';
   $('exploreIntro').classList.remove('hidden');
   $('bMap').classList.remove('hidden');
   $('bReset').classList.add('hidden');
   $('bReset').classList.remove('focusable');
   $('bExploreHome').classList.remove('hidden');
   $('bExploreHome').classList.add('focusable');
-  for (const el of document.querySelectorAll('[data-mode-keyboard]')) el.textContent = ' • H למפת האי';
-  for (const el of document.querySelectorAll('[data-mode-gamepad]')) el.textContent = ' • כפתור התצוגה למפת האי';
+  for (const el of document.querySelectorAll('[data-mode-keyboard]')) el.textContent = ' • E לשינוי הצורה של סוניק • H למפת העיר';
+  for (const el of document.querySelectorAll('[data-mode-gamepad]')) el.textContent = ' • X לשינוי הצורה של סוניק • כפתור התצוגה למפת העיר';
   const list = $('explorePlaces');
   for (const place of explorePlaces) {
     const button = document.createElement('button');
@@ -5459,7 +5680,8 @@ function startPlay() {
   if (!started) {
     started = true;
     if (freeExplore) {
-      travelToPlace(CITY.plaza);
+      travelToPlace(P.c.id==='sonic'?{x:90,z:-150,yaw:0}:CITY.plaza);
+      if(P.c.id==='sonic')P.yaw=camYaw;
       camPitch = 0.15;
     }
     if (BUD.guide) setBuddyTarget(findBuddyTarget());
@@ -5548,7 +5770,8 @@ if(freeExplore){
 }
 load();
 const requestedHero = new URLSearchParams(location.search).get('hero');
-if (freeExplore && ['venom','sponge','hulk','patrick'].includes(requestedHero))
+const requestedForm = Math.max(0,['normal','super','hyper'].indexOf(new URLSearchParams(location.search).get('form')));
+if (freeExplore && ['venom','sponge','hulk','patrick','sonic'].includes(requestedHero))
   P.ci = CHARS.findIndex(c => c.id === requestedHero);
 buildWorld();
 // re-apply saved giant progress
