@@ -1347,8 +1347,13 @@ const speedRibbon=(()=>{
       const pos=strip.geometry.attributes.position;
       strip.material.color.set(level===2?['#ff76c9','#7efcff','#fff19d'][k]:k===1?'#ffffff':SONIC_FORMS[level].trail);
       for(let i=0;i<16;i++){
-        const p=history[i],offset=(k-1)*0.26,w=0.078*(1-i/15);
-        for(let j=0;j<2;j++)pos.setXYZ(i*2+j,p.x+Math.cos(P.yaw)*offset,p.y+0.8+k*0.23+(j?1:-1)*w,p.z-Math.sin(P.yaw)*offset);
+        const p=history[i],offset=(k-1)*0.26,w=0.087*(1-i/15);
+        // Face the camera so the ribbons stay wide when running straight ahead.
+        for(let j=0;j<2;j++){
+          const edge=(j?1:-1)*w;
+          pos.setXYZ(i*2+j,p.x+Math.cos(P.yaw)*offset+Math.cos(camYaw)*edge,
+            p.y+0.8+k*0.23+edge*0.6,p.z-Math.sin(P.yaw)*offset-Math.sin(camYaw)*edge);
+        }
       }
       pos.needsUpdate=true;
     });
