@@ -43,6 +43,7 @@
   #toast{position:absolute;left:50%;top:34%;transform:translateX(-50%);font-size:30px;font-weight:900;color:var(--gold);
     text-shadow:0 3px 0 #000,0 0 18px #000a;opacity:0;transition:opacity .3s;text-align:center;white-space:nowrap}
   #toast.show{opacity:1}
+  #toast.giant-size{top:20%;font-size:clamp(17px,3vw,26px)}
   #prog{position:absolute;left:50%;bottom:160px;transform:translateX(-50%);width:160px;height:14px;background:#0008;border-radius:8px;
     border:2px solid #fff;overflow:hidden;opacity:0}
   #prog.show{opacity:1}
@@ -1000,6 +1001,95 @@ function buildDoom() {
   return m;
 }
 
+// Big figure based on the supplied LEGO reference. Share printed parts across
+// the portrait, character changes and new games.
+let venomParts;
+function makeVenomParts() {
+  const black = '#10131b';
+  const face = headTex(black,g=>{
+    for(const side of [-1,1]) {
+      g.save(); g.scale(side,1);
+      g.fillStyle='#fff';
+      g.fill(new Path2D('M 10 8 Q 18 -22 53 -44 L 45 -49 Q 87 -57 138 -109 L 127 -72 L 148 -83 Q 127 -34 107 -8 L 112 -5 Q 81 27 23 23 Z'));
+      g.restore();
+    }
+    g.fillStyle='#b00821';
+    g.fill(new Path2D('M -157 0 Q 0 81 157 0 Q 136 119 0 116 Q -136 119 -157 0'));
+    g.fillStyle='#06070a';
+    g.fill(new Path2D('M -144 16 Q 0 88 144 16 Q 123 99 0 103 Q -123 99 -144 16'));
+    g.fillStyle='#fff';
+    for(let i=-8;i<=8;i++){
+      const x=i*16, top=49-x*x/600, base=102-x*x/335;
+      const length=i%2?15:23;
+      g.beginPath(); g.moveTo(x-8,top); g.lineTo(x+8,top); g.lineTo(x*0.95,top+length); g.fill();
+      g.beginPath(); g.moveTo(x-8,base); g.lineTo(x+8,base); g.lineTo(x*0.96,base-length*0.71); g.fill();
+    }
+  });
+  // A tapered chest with the spider print wrapping around both flanks.
+  const rings = [[0.01,0.48],[0.09,0.63],[0.34,0.73],[0.68,1.04],[0.84,1.03],[0.96,0.74],[1,0.40]];
+  const chest = new THREE.LatheGeometry(rings.map(([y,r])=>new THREE.Vector2(r,1.18+1.7*y)),48);
+  chest.scale(1,1,0.63);
+  const uv = chest.attributes.uv;
+  for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*2+0.5,rings[i%rings.length][0]);
+  const print = canvasTex(1024,512,g=>{
+    g.fillStyle=black; g.fillRect(0,0,1024,512);
+    g.translate(512,0);
+    for(const s of [-1,1]){
+      g.save(); g.scale(s,1);
+      g.fillStyle='#fff';
+      for(const path of [
+        'M -1 88 L 30 58 L 25 91 L 60 130 L 40 209 L 61 274 L 46 389 L -1 434 Z',
+        'M 28 145 L 105 122 L 176 42 L 305 108 L 186 91 L 117 174 L 28 181 Z',
+        'M 27 192 L 129 176 L 200 123 L 331 181 L 205 167 L 142 213 L 25 227 Z',
+        'M 34 240 L 123 225 L 226 192 L 347 260 L 224 230 L 122 266 L 34 278 Z',
+        'M 26 284 L 115 288 L 216 252 L 348 336 L 214 293 L 131 331 L 26 320 Z'
+      ]) g.fill(new Path2D(path));
+      g.restore();
+    }
+  });
+  print.wrapS = THREE.RepeatWrapping;
+  const printed = map=>new THREE.MeshPhongMaterial({map,shininess:48,specular:0x343844});
+  return {face:printed(face),chest,print:printed(print),shell:mat(black,false,{shininess:48,specular:0x4d5360}),
+    grip:new THREE.TorusGeometry(0.29,0.136,8,24,PI*1.47),rim:new THREE.TorusGeometry(0.19,0.042,8,24)};
+}
+
+function buildVenom() {
+  const {face,chest,print,shell,grip,rim} = venomParts ||= makeVenomParts();
+  const root = new THREE.Group(), arms = [], legs = [], elbows = [];
+  function pivot(parent,x,y,z) {
+    const node = new THREE.Group();
+    node.position.set(x,y,z); parent.add(node); return node;
+  }
+  const body = pivot(root,0,0,0), head = pivot(body,0,3.14,0.23);
+  mesh(chest,print,body);
+  mesh(armorPlate,shell,body,0,1.21,0,1.42,0.45,0.94);
+  mesh(GEO.head,[face,shell,shell],head,0,0,0,1.96,1.7,1.96);
+  mesh(GEO.cyl,shell,head,0,0.39,0,0.96,0.09,0.96);
+  mesh(GEO.cyl,shell,head,0,0.49,0,0.45,0.14,0.45);
+  mesh(rim,shell,head,0,0.56,0).rotation.x=PI/2;
+  mesh(GEO.cyl,mat('#030405'),head,0,0.56,0,0.31,0.01,0.31);
+  for(const s of [-1,1]) {
+    const leg = pivot(body,s*0.4,1.17,0);
+    legs.push(leg);
+    mesh(armorPlate,shell,leg,0,-0.38,0,0.68,0.94,0.84);
+    mesh(GEO.cyl,shell,leg,0,-0.35,0,0.84,0.73,0.84).rotation.z=PI/2;
+    mesh(armorPlate,shell,leg,0,-0.84,0,0.64,0.51,0.78);
+    mesh(armorPlate,shell,leg,0,-0.985,0.14,0.75,0.37,1.16);
+    const arm = pivot(body,s*1.05,2.49,0);
+    const elbow = pivot(arm,s*0.23,-0.73,0);
+    arms.push(arm); elbows.push(elbow);
+    mesh(GEO.sph,shell,arm,s*0.07,-0.14,0,1.04,1.1,1.08);
+    mesh(armorPlate,shell,arm,s*0.11,-0.21,0,0.85,0.82,0.88).rotation.z=s*0.21;
+    mesh(GEO.cyl,shell,arm,s*0.19,-0.59,0,0.67,0.63,0.7).rotation.z=s*0.2;
+    mesh(GEO.sph,shell,elbow,0,-0.25,0.08,0.76,1.05,0.84);
+    mesh(GEO.cyl,shell,elbow,0,-0.61,0.18,0.58,0.28,0.58);
+    const hand = pivot(elbow,-s*0.06,-0.89,0.33);
+    hand.rotation.set(-0.45,-s*0.32,0);
+    mesh(grip,shell,hand,0,0,0,1,1,2.1).rotation.z=-PI*0.23;
+  }
+  return {root,body,head,arms,elbows,legs,motion:'venom',h:3.75,r:0.91};
+}
+
 let tonyFace;
 const CHARS = [
   { id: 'sponge', name: 'בובספוג', speed: 9, jump: 13, dbl: true, float: true, growX: true, pow: '⏫ קפיצה כפולה • 🫧 ריחוף', build: buildSponge },
@@ -1020,6 +1110,8 @@ if (freeExplore) CHARS.push(
     pow:'🕸️ פעולה ליד בניין מושכת לגג • קפיצה כפולה', build:buildSpiderHero },
   { id:'doom', name:'דוקטור דום', speed:9.2, jump:12.5, fly:true,
     pow:'✨ החזיקו קפיצה כדי לרחף ולעוף', build:buildDoom },
+  { id:'venom', name:'ונום', speed:10, jump:14, dbl:true, strong:true, resize:true,
+    pow:'חמישה גדלים • קפיצה כפולה', build:buildVenom },
 );
 const TONY_SUIT = iron({ motion: 'agile', legs: '#b3121b', feet: '#d4a017', hips: '#d4a017', torso: '#b3121b', arms: '#b3121b', hands: '#d4a017', headColor: '#b3121b', gold: '#d4a017' });
 
@@ -1032,6 +1124,7 @@ const MOTION = {
   armor:   { pace: 1.15, stride: 0.67, bob: 0.066, sway: 0.040, arms: 0.70, lean: 0.105, float: 0.0 },
   worker:  { pace: 0.98, stride: 0.74, bob: 0.077, sway: 0.085, arms: 0.61, lean: 0.086, float: 0.0 },
   agile:   { pace: 1.05, stride: 0.67, bob: 0.073, sway: 0.060, arms: 0.79, lean: 0.250, float: 0.0 },
+  venom:   { pace: 0.94, stride: 0.75, bob: 0.14, sway: 0.082, arms: 0.79, lean: 0.18, float: 0 },
   heavy:   { pace: 0.86, stride: 0.57, bob: 0.110, sway: 0.070, arms: 0.75, lean: 0.070, float: 0.0 },
   greenHulk: { pace: 0.84, stride: 0.72, bob: 0.15, sway: 0.09, arms: 0.64, lean: 0.25, float: 0.0 },
 };
@@ -1102,6 +1195,10 @@ function animateCharacter(model, dt, frame) {
     }
     if (model.elbows) model.elbows[i].rotation.x = -0.25 - Math.abs(kick) * 0.38 - flying * 0.24;
     if (greenHulk) model.elbows[i].rotation.x -= pose.gait * 0.34 + pose.air * 0.28 + pose.impact * 0.26;
+    if (model.motion === 'venom') {
+      model.elbows[i].rotation.x -= 0.24 + 0.28 * pose.gait + 0.32 * pose.air;
+      arm.rotation.y = -side * (0.22 + 0.15 * pose.impact);
+    }
     if (model.claws) model.claws[i].rotation.z = side * (0.16 + 0.19 * Math.abs(kick) + (frame.cheer ? 0.22 : 0));
   }
   if (model.spongeShell) {
@@ -3345,6 +3442,8 @@ const canPushHeavy = () => P.c.strong || isHulkbuster();
 // Each press makes the Hulkbuster bigger; the last size is the golden Super Hulkbuster.
 // Hulkbuster grows to a real giant; the Green Giant, Mr. Krabs, Patrick and SpongeBob grow a little with X.
 const GROW_SETS = {
+  venom: { sizes:[1,2,4,9,18], names:['ונום','ונום גדול','ונום ענק','ונום בגובה בניין','ונום בשמיים'],
+    aura:'#d3dbff', superToast:'ונום הגיע עד העננים!' },
   hulk: { sizes: [1.5, 3, 8, 16, 30], names: ['הלק באסטר', 'הלק באסטר גדול', 'הלק באסטר ענק', 'הלק באסטר בגודל בניין', 'סופר הלק באסטר'], superLast: true },
   small: { sizes: [1, 1.35, 1.75] },
   // Hulk keeps growing until he is as big as the city.
@@ -3405,13 +3504,19 @@ function growFits(sc) {
     && P.pos.z+r>s.minZ && P.pos.z-r<s.maxZ
     && P.pos.y+h>s.minY+0.05 && P.pos.y<s.maxY-0.055);
 }
-function growHulkbuster() {
+function growHulkbuster(direction = 1) {
   if (state !== 'play' || !canGrow() || P.assembly || P.growAnim) return;
   const cfg = growCfg(), max = growMax();
-  const next = P.grow >= max ? 0 : P.grow + 1;
+  const next = P.c.resize ? clamp(P.grow + direction, 0, max) : P.grow >= max ? 0 : P.grow + 1;
+  if (next === P.grow) return;
+  if (P.c.resize && next < P.grow && giantWalk() && !growFits(cfg.sizes[next])) {
+    toast('עברו למקום פתוח כדי להקטין את ונום', 2); return;
+  }
   if (next > P.grow && !growFits(cfg.sizes[next])) { toast('כאן צפוף מדי לגדול. צאו למקום פתוח! ✨', 3); return; }
   P.growAnim = { from: growSize(), to: cfg.sizes[next], t: 0, level: next, swapped: false };
-  if (next === 0) {
+  if (P.c.resize && direction < 0) {
+    toast('⬇️ ' + growNameAt(next), 1.2);
+  } else if (next === 0) {
     toast(`${growNameAt(0)} משיל שכבות ומתכווץ... ✨`, 2.6);
   } else if (next === max && (cfg.superLast || cfg.superToast)) {
     toast(cfg.superToast || '⭐ סופר הלק באסטר! ⭐', 3);
@@ -3502,10 +3607,17 @@ function updateGrow(dt) {
   const g = P.growAnim;
   if (g) {
     const shrinking = g.to < g.from;
-    g.t = Math.min(1, g.t + dt / (shrinking ? SHRINK_SECONDS : 0.9));
+    g.t = Math.min(1, g.t + dt / (P.c.resize ? 0.68 : shrinking ? SHRINK_SECONDS : 0.9));
     const k = g.t;
     let ease;
-    if (shrinking) {
+    if (P.c.resize) {
+      ease = k*k*(3-2*k);
+      if (!g.pulse) {
+        g.pulse = true;
+        showHulkPulse(P.pos.y, '#c9ceff');
+        if (shrinking) sfx(660,0.48,'sine',0.07,-440);
+      }
+    } else if (shrinking) {
       // Four steps: shiver, shed a wave of plates, then ease down to the next size.
       const q = Math.min(SHRINK_STEPS - 1e-6, k * SHRINK_STEPS), step = Math.floor(q), f = q - step;
       const local = f < 0.35 ? 0 : (f - 0.35) / 0.65;
@@ -3534,7 +3646,7 @@ function updateGrow(dt) {
     }
     if (k >= 1) {
       P.m.root.rotation.z = 0;
-      if (shrinking) {
+      if (shrinking && !P.c.resize) {
         burstSparkle(P.pos.x, P.pos.y + P.h * 0.5, P.pos.z, 36, ['#fff4c2', '#a2efff', '#ffd84a', '#ffffff']);
         showHulkPulse(P.pos.y, '#ffd84a');
         [523, 659, 784, 1047].forEach((fq, i) => setTimeout(() => sfx(fq, 0.16, 'triangle', 0.05), i * 90));
@@ -3570,6 +3682,12 @@ function refreshGrowButton() {
   if (!show) return;
   const max = growMax(), lvl = P.growAnim ? P.growAnim.level : P.grow || 0;
   const dots = '●'.repeat(lvl) + '○'.repeat(max - lvl);
+  if (P.c.resize) {
+    b.textContent = '⬆️ לגדול  ' + dots;
+    b.disabled = !!P.growAnim || lvl === max;
+    b.classList.toggle('max',lvl === max);
+    return;
+  }
   b.innerHTML = (lvl >= max && !P.growAnim ? '⬇️ לחזור לגודל רגיל' : (growCfg().superLast || growCfg().superLabel) && P.grow === max - 1 && !P.growAnim ? (growCfg().superLabel || '⭐ סופר הלק באסטר') : '⬆️ לגדול')
     + `<span id="growDots">${dots}</span>`;
   b.classList.toggle('max', lvl >= max && !P.growAnim);
@@ -3586,6 +3704,12 @@ function refreshPlayerArmor() {
     P.armor === 1 ? '🚀 החזיקו קפיצה כדי לטוס' : '⚡ שלוש צורות שריון';
   refreshGrowButton();
   const button = $('bArmor');
+  if (P.c.resize) {
+    button.classList.remove('hidden');
+    button.textContent = '⬇️ להקטין';
+    button.disabled = !P.grow || !!P.growAnim;
+    return;
+  }
   button.classList.toggle('hidden',!tony && !P.c.shift);
   button.textContent = P.assembly ? 'משתנים…' : transformAction();
   button.disabled = !!P.assembly;
@@ -4145,6 +4269,8 @@ function updatePlayer(dt) {
   if (!hint && freeExplore && !STARK_TOWER.room && P.pos.y < 2 &&
       Math.hypot(P.pos.x - STARK_TOWER.x, P.pos.z - STARK_TOWER.z) < 11)
     hint = 'היכנסו למגדל סטארק דרך הלובי.';
+  if (!hint && c.resize && !P.growAnim && !touchMode)
+    hint = padOn ? 'B לגדול • X להקטין' : 'G לגדול • E להקטין';
   if (!hint && growsWithG() && !P.growAnim && P.grow < growMax()) hint = `לחצו ${growName()} כדי לגדול ⬆️`;
   if (!hint && c.growX && !P.growAnim) hint = P.grow >= growMax() ? `לחצו ${actName()} כדי לחזור לגודל רגיל` : `לחצו ${actName()} כדי לגדול ⬆️`;
   if (!hint && (c.suit || c.shift)) hint = `לחצו ${actName()} כדי ${transformAction()}`;
@@ -4152,7 +4278,8 @@ function updatePlayer(dt) {
   if (!hint && c.web && !webZip.target) hint = `לחצו ${actName()} ליד בניין כדי להימשך לגג`;
   setHint(hint);
   // character switching
-  if (pressed('grow')) growHulkbuster();
+  if (c.resize && pressed('act')) growHulkbuster(-1);
+  else if (pressed('grow')) growHulkbuster();
   updateGrow(dt);
   if (pressed('next')) setCharacter(P.ci + 1, true);
   if (pressed('prev')) setCharacter(P.ci - 1, true);
@@ -4300,6 +4427,7 @@ function updateBuddyBubble() {
   const bubble = $('bubble2');
   const marker = $('buddyFollowMark');
   const showSpeech = BUD.sayT > 0;
+  $('toast').classList.toggle('giant-size', giantWalk());
   if (state !== 'play' || !BUD.m || P.assembly || (!showSpeech && !BUD.target)) {
     bubble.classList.add('hidden');
     marker.classList.add('hidden');
@@ -4309,7 +4437,8 @@ function updateBuddyBubble() {
   const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
   const margin = Math.min(145, innerWidth * 0.44);
   const narrow = innerWidth <= 510 && innerHeight > innerWidth;
-  const roomDock = freeExplore && !!cameraRoom;
+
+  const roomDock = freeExplore && (!!cameraRoom || giantWalk());
   const docked = roomDock || Math.abs(v.z) > 1 || x < margin || x > innerWidth - margin ||
     y < (narrow ? innerHeight * 0.64 : Math.min(260, innerHeight * 0.44)) || y > innerHeight * 0.73;
   const showMarker = BUD.target && (!showSpeech || docked) && Math.abs(v.z) <= 1
@@ -4405,7 +4534,7 @@ function updateCamera(dt) {
   }
   if (Math.abs(camInput) > 0.01) { camYaw += camInput * dt * 2.2; lastCamInput = time; }
   if (Math.abs(camPitchInput) > 0.01) { camPitch = clamp(camPitch + camPitchInput * dt * 1.4, 0.08, 1.15); lastCamInput = time; }
-  const room = TOWER.room || STARK_TOWER.room || indoorRooms.find(room => room.inside) || null;
+  const room = giantWalk() ? null : TOWER.room || STARK_TOWER.room || indoorRooms.find(room => room.inside) || null;
   indoorView += ((room ? 1 : 0) - indoorView) * (1 - Math.exp(-dt * 7));
   const portrait = camera.aspect < 0.92;
   indoorTarget.set(P.pos.x, P.pos.y + P.h * 0.75, P.pos.z);
@@ -4691,8 +4820,8 @@ $('bKeep').onclick = () => show('play');
 $('bSwap').onclick = openPick;
 $('bGuide').onclick = toggleBuddyGuide;
 $('bAskBuddy').onclick = askBuddy;
-$('bArmor').onclick = cycleArmor;
-$('bGrow').onclick = growHulkbuster;
+$('bArmor').onclick = () => P.c.resize ? growHulkbuster(-1) : cycleArmor();
+$('bGrow').onclick = () => growHulkbuster();
 $('bPause').onclick = () => onKey('Escape');
 $('bMap').onclick = openExploreMap;
 $('bMapBack').onclick = () => show('play');
@@ -4707,7 +4836,9 @@ function makePortraits() {
   const rim = new THREE.DirectionalLight(0x91d7ff, 0.72); rim.position.set(-2, 2, -2); sc.add(rim);
   const cam = new THREE.PerspectiveCamera(30, 0.9, 0.1, 100);
   for (const c of CHARS) {
-    const m = c.build(); m.root.rotation.y = c.id === 'hulk' ? 0.38 : 0.29; sc.add(m.root);
+    const m = c.build();
+    if (c.id === 'venom') m.elbows.forEach(elbow => elbow.rotation.x = -0.55);
+    m.root.rotation.y = c.id === 'hulk' ? 0.38 : 0.29; sc.add(m.root);
     const distance = c.id === 'hulk' ? m.h * 2.28 + 0.91 : m.h * 2.12 + 0.91;
     cam.position.set(0, m.h * 0.55, distance); cam.lookAt(0, m.h * 0.5, 0);
     r.render(sc, cam); c.portrait = r.domElement.toDataURL(); sc.remove(m.root);
@@ -4720,6 +4851,8 @@ function makePortraits() {
 // =====================================================================
 if (freeExplore) configureFreeExplore();
 load();
+if (freeExplore && new URLSearchParams(location.search).get('hero') === 'venom')
+  P.ci = CHARS.findIndex(c => c.id === 'venom');
 buildWorld();
 // re-apply saved giant progress
 for (const gi of giants) {
