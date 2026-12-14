@@ -1101,7 +1101,7 @@ const CHARS = [
   { id: 'mk34', name: 'מארק 34', speed: 8.5, jump: 13, fly: true, strong: true, pow: '✈️ טס בלי הגבלה • 💪 חזק', build: iron({ motion: 'worker', armScale: [1, 1.7], legs: '#a8141c', feet: '#a8b0b8', hips: '#a8b0b8', torso: '#a8141c', arms: '#a8b0b8', hands: '#c3c9cf', headColor: '#a8141c', gold: '#b8c0c8' }) },
   { id: 'mk43', name: 'מארק 43', speed: 9.5, jump: 13.5, fly: true, flyFast: true, pow: '✈️ טס הכי מהר בלי הגבלה', build: iron({ motion: 'agile', legs: '#b0101a', feet: '#f0c040', hips: '#f0c040', torso: '#b0101a', arms: '#f0c040', hands: '#b0101a', headColor: '#b0101a', gold: '#f0c040' }) },
   { id: 'roboHeart', name: 'רובו-לב', speed: 9, jump: 13, fly: true, heartPulse: true, pow: '✈️ טס • 💗 פעולה = דופק לב משמח', build: buildRoboHeart },
-  { id: 'patrick', name: 'פטריק', speed: 8, jump: 12.5, strong: true, growX: true, pow: '💪 חזק — מזיז בלוקים כסופים', build: buildPatrick },
+  { id: 'patrick', name: 'פטריק', speed: 8, jump: 12.5, strong: true, growX: true, pow: '💪 גדלו והפכו לפטריק החזק', build: buildPatrick },
   { id: 'greenGiant', name: 'הענק הירוק', speed: 8, jump: 13, strong: true, growX: true, pow: '🟢 פעולה = לגדול • 💪 חזק', build: buildGreenGiant },
   { id: 'banner', name: 'ברוס באנר', speed: 9.8, jump: 12.5, shift: 'greenHulk', pow: '🟢 פעולה הופכת להאלק', build: buildBanner },
   { id: 'greenHulk', name: 'האלק', speed: 8.7, jump: 16, strong: true, shift: 'banner', pow: '💪 כוח וקפיצה גבוהה • פעולה חוזרת לברוס', build: buildGreenHulk },
@@ -1133,6 +1133,19 @@ const MOTION = {
 // plate fly into place while the character is still walking or flying.
 const titanHoop = new THREE.TorusGeometry(0.5,0.055,8,32);
 const titanGlass = new THREE.MeshPhongMaterial({color:0x70eaff,transparent:true,opacity:0.23,depthWrite:false,shininess:95});
+// The curved tip and the wide jaw share one continuous profile.
+const strongStarHead = (() => {
+  const profile = [[0,0],[0.52,0.04],[0.57,0.19],[0.49,0.46],[0.39,0.77],
+    [0.31,1.04],[0.22,1.29],[0.13,1.46],[0.07,1.53],[0,1.55]];
+  const geo = new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),32);
+  const pos = geo.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const bend = Math.max(0,pos.getY(i)-0.72);
+    pos.setX(i,pos.getX(i)+0.4*bend*bend);
+  }
+  geo.computeVertexNormals();
+  return geo;
+})();
 function buildTitan(kind,base) {
   const root = new THREE.Group(), arms=[], legs=[], elbows=[], mounts=[], jets=[], fins=[], bubbles=[];
   function pivot(parent,x=0,y=0,z=0) {
@@ -1159,6 +1172,72 @@ function buildTitan(kind,base) {
       node.position.set(x+Math.sign(x)*out*1.7,y+out*(delay*4-0.8),z+out*(z<0?-1:1));
       node.rotation.y=out*(x<0?-2:2);
     }
+  }
+  if(kind==='patrick'){
+    const skin=mat('#ff9189',false,{shininess:28,specular:0x43231f});
+    const spot=mat('#cc5c61'), teeth=mat('#fffceb'), ink=mat('#361e31');
+    const green=mat('#bce951'), purple=mat('#9551c4');
+    const head=pivot(body,0,2.53,0.17);
+    mesh(strongStarHead,skin,head);
+    orb(head,ink,0,0.19,0.536,0.77,0.32,0.16);
+    for(let i=-2;i<=2;i++){
+      const y=0.065*i*i/4;
+      orb(head,teeth,i*0.129,0.296-y,0.597,0.119,0.102,0.056);
+      orb(head,teeth,i*0.12,0.092+y*0.6,0.596,0.11,0.081,0.05);
+    }
+    orb(body,skin,0,1.67,0,1.58,1.86,0.98);
+    orb(body,skin,0,2.16,0,2.41,1.49,1.17);
+    orb(body,spot,0,1.2,0.43,0.11,0.08,0.055);
+    plate(body,green,0,0.82,0,1.38,0.44,0.93);
+    plate(body,mat('#85b33c'),0,1.016,0,1.4,0.08,0.94);
+    function flower(parent,x,y,z,size){
+      for(let i=0;i<5;i++){
+        const a=i*2*PI/5;
+        orb(parent,purple,x+size*0.56*Math.cos(a),y+size*0.56*Math.sin(a),z,size,size*0.65,0.04).rotation.z=a;
+      }
+      orb(parent,green,x,y,z+Math.sign(z)*0.018,size*0.48,size*0.48,0.03);
+    }
+    for(const s of [-1,1]){
+      orb(head,teeth,s*0.157,0.55,0.425,0.335,0.44,0.236);
+      orb(head,ink,s*0.106,0.527,0.54,0.083,0.14,0.039);
+      plate(head,ink,s*0.157,0.765,0.484,0.32,0.092,0.067).rotation.z=s*0.64;
+      flower(body,s*0.36,0.81,s*0.47,0.19);
+      const leg=pivot(body,s*0.36,0.69,0); legs.push(leg);
+      orb(leg,skin,0,-0.42,0.05,0.47,0.56,0.58);
+      plate(leg,green,0,-0.13,0,0.65,0.42,0.83);
+      flower(leg,-s*0.054,-0.18,-s*0.426,0.144);
+      const pec=mount(body,s*0.56,2.16,0.34,0.07);
+      orb(pec,skin,0,0,0,1.23,1.04,0.78);
+      orb(pec,spot,s*0.14,-0.138,0.359,0.105,0.062,0.03);
+      orb(body,skin,s*0.56,2.22,-0.29,1.14,1.07,0.62);
+      const arm=pivot(body,s*1.13,2.46,0); arms.push(arm);
+      const shoulder=mount(arm,s*0.08,-0.1,0,0.23);
+      orb(shoulder,skin,0,0,0,0.91,0.99,0.95);
+      orb(shoulder,skin,s*0.13,-0.48,0.06,0.78,0.99,0.84);
+      const elbow=pivot(arm,s*0.25,-0.95,0); elbows.push(elbow);
+      const forearm=mount(elbow,0,-0.36,0,0.4);
+      orb(forearm,skin,0,0,0,0.62,1.06,0.71);
+      const fist=mount(elbow,-s*0.06,-0.9,0.08,0.55);
+      plate(fist,skin,0,0,0,0.55,0.51,0.56);
+      orb(fist,skin,-s*0.23,0.04,0.23,0.26,0.28,0.25);
+      for(let j=-1;j<=1;j++)orb(fist,skin,0.16*j,-0.11,0.25,0.17,0.28,0.16);
+    }
+    const titanMotion=(pose,t,cheer,ease)=>{
+      const flex=pose.flex=THREE.MathUtils.lerp(pose.flex||0,cheer?1:0,ease);
+      const stride=Math.sin(pose.phase)*pose.gait;
+      body.scale.x=1+0.02*Math.sin(t*3)+0.06*flex+0.09*pose.impact;
+      body.rotation.y-=0.18*stride;
+      body.rotation.x+=0.22*pose.impact;
+      head.rotation.y=0.14*stride;
+      arms.forEach((arm,i)=>{
+        const s=i?1:-1;
+        arm.rotation.z=s*(0.13+0.88*flex+0.35*pose.air);
+        arm.rotation.x*=1-flex;
+        elbows[i].rotation.z=s*(-0.3+2.48*flex);
+        elbows[i].rotation.x-=0.48*pose.gait+0.55*pose.air;
+      });
+    };
+    return {root,body,arms,legs,elbows,head,motion:'heavy',h:base.h,r:base.r,base,assemble,titanMotion};
   }
   if(ocean) {
     const yellow=mat('#ffdf37',false,{shininess:32,specular:0x453512});
@@ -3631,6 +3710,9 @@ const canPushHeavy = () => P.c.strong || isHulkbuster();
 // Each press makes the Hulkbuster bigger; the last size is the golden Super Hulkbuster.
 // Hulkbuster grows to a real giant; the Green Giant, Mr. Krabs, Patrick and SpongeBob grow a little with X.
 const GROW_SETS = {
+  patrick: { sizes:[1,1.35,1.75,8,24,110], titan:'patrick', aura:'#ff87be',
+    names:['פטריק','פטריק גדול','פטריק ענק','פטריק בגובה בית','פטריק מעל העיר','פטריק החזק'],
+    superLabel:'💪 פטריק החזק', superToast:'💪 פטריק החזק!' },
   venom: { sizes:[1,2,4,9,18,60], names:['ונום','ונום גדול','ונום ענק','ונום בגובה בניין','ונום בשמיים','מגה ונום'],
     aura:'#83faff', superToast:'⚡ מגה ונום! פי 60 ⚡' },
   sponge: { sizes:[1,1.35,1.75,8,24,110], titan:'sponge', aura:'#73ffff',
@@ -3950,7 +4032,8 @@ const transformAction = () => P.c.suit ? ARMOR_ACTIONS[P.armor] : P.c.shift === 
 function refreshPlayerArmor() {
   const tony = P.c.suit;
   $('charName').textContent = canGrow() && P.grow ? growNameAt(P.grow) : tony ? ARMOR_NAMES[P.armor] : P.c.name;
-  $('charPow').textContent = P.m.base ? (isHulkbuster() ? '🚀 החזיקו קפיצה להפעלת המנועים' : '🫧 קפיצה כפולה וריחוף') :
+  $('charPow').textContent = P.m.base && P.c.id==='patrick' ? '💥 קפצו כדי להרעיד את העיר' :
+    P.m.base ? (isHulkbuster() ? '🚀 החזיקו קפיצה להפעלת המנועים' : '🫧 קפיצה כפולה וריחוף') :
     isHulkbuster() && P.grow === growCfg().superLevel ? '⭐ ענק זהב • 🚀 טס • 💪 הכי חזק' :
     P.c.resize && P.grow === growMax() ? 'צעדים שמרעידים את העיר' :
     canGrow() && P.grow ? '⬆️ גדול יותר • קופץ גבוה יותר' :
@@ -4544,6 +4627,10 @@ function updatePlayer(dt) {
   updatePlaygrounds(dt);
   updateTowerView(dt);
   updateAssembly(dt);
+  if(P.m.base && P.c.id==='patrick' && !startedGrounded && P.onGround && incomingY < -5){
+    sfx(135,0.36,'triangle',0.1,-95);
+    burstSparkle(P.pos.x,2,P.pos.z,36,['#ff87be','#fff3ad','#c1ff61']);
+  }
   if ((hulk || c.id === 'greenHulk') && !startedGrounded && P.onGround && incomingY < -5) {
     showHulkPulse(P.pos.y,hulk?'#9adcf6':'#a5ed74');
     if (c.id === 'greenHulk') burstSparkle(P.pos.x, P.pos.y + 0.12, P.pos.z, 12, ['#b8f982', '#ffe6a5', '#70c96a']);
@@ -4860,7 +4947,7 @@ function makePanorama() {
   const ripple = new THREE.Mesh(new THREE.RingGeometry(0.97,1,80),
     new THREE.MeshBasicMaterial({color:0x9ffaff,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
   ripple.rotation.x=-PI/2;group.add(ripple);
-  let lastX,lastZ,step=-1,age=1;
+  let lastX,lastZ,step=-1,age=1,slam=false;
   return {group,update(amount,dt){
     group.visible=amount>0;
     if(!group.visible){step=-1;age=1;return;}
@@ -4871,11 +4958,13 @@ function makePanorama() {
     dome.material.opacity=amount;
     const beat=Math.floor(((P.m.pose?.phase || 0)+PI/2)/PI)%2;
     if(amount>0.94 && P.onGround && (step<0 || (P.m.pose?.gait>0.3 && beat!==step))){
+      slam=P.c.id==='patrick' && step<0;
+      ripple.material.color.set(P.c.id==='patrick'?'#ff87be':'#9ffaff');
       step=beat;age=0;ripple.position.set(P.pos.x,1.5,P.pos.z);
     }
     if(!P.onGround) step=-1;
     age=Math.min(1,age+dt*1.5);
-    ripple.scale.setScalar(P.r*(1+age*3.6));
+    ripple.scale.setScalar(P.r*(1+age*(slam?6:3.6)));
     ripple.material.opacity=amount*(1-age)*0.94;
   }};
 }
@@ -5225,7 +5314,7 @@ function makePortraits() {
 if (freeExplore) configureFreeExplore();
 load();
 const requestedHero = new URLSearchParams(location.search).get('hero');
-if (freeExplore && ['venom','sponge','hulk'].includes(requestedHero))
+if (freeExplore && ['venom','sponge','hulk','patrick'].includes(requestedHero))
   P.ci = CHARS.findIndex(c => c.id === requestedHero);
 buildWorld();
 // re-apply saved giant progress
