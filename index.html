@@ -24,6 +24,10 @@
   .cardtext p{grid-row:2;margin:0;line-height:1.45;font-size:clamp(14px,1.4vw,18px);color:#40564b}
   .arrow{grid-row:span 2;display:grid;place-items:center;border-radius:50%;width:49px;height:49px;background:#bdf18e;
     border:1.5px solid var(--ink);font-size:29px;font-weight:bold}
+  .spotlight{margin-bottom:24px;background:#182e29;color:#fffdf4}
+  .spotlight p{color:#d1e7db}
+  .spotlight small{display:block;color:#bdf18e;font-size:16px;margin-bottom:10px;letter-spacing:0}
+  @media(min-width:671px){.spotlight{display:grid;grid-template-columns:44% 1fr;align-items:center}.spotlight img{height:100%;min-height:215px}.spotlight .cardtext{padding:clamp(18px,3vw,38px)}}
   .runner .arrow{background:#ffa36e}
   .explore .arrow{background:#a4e8da}
   @media (min-width:671px) and (max-width:940px){.games{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -37,6 +41,13 @@
     <h1>המשחקים של גיא</h1>
     <p>בחרו משחק</p>
   </header>
+  <a class="game spotlight" href="./free-roam/index.html">
+    <img src="./free-roam/cover.webp" alt="" width="880" height="550">
+    <div class="cardtext">
+      <h2><small>חדש מגיא</small>טיול חופשי בעיר</h2><span class="arrow" aria-hidden="true">←</span>
+      <p>גדלו עד העננים, קפצו על טרמפולינות וגלו כיכרות וכדורים פורחים עם החברים שלכם.</p>
+    </div>
+  </a>
   <div class="games">
     <a class="game" href="./red-giant/index.html">
       <img src="./red-giant/cover.webp" alt="" width="880" height="550">
