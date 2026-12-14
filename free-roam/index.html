@@ -43,7 +43,7 @@
   #toast{position:absolute;left:50%;top:34%;transform:translateX(-50%);font-size:30px;font-weight:900;color:var(--gold);
     text-shadow:0 3px 0 #000,0 0 18px #000a;opacity:0;transition:opacity .3s;text-align:center;white-space:nowrap}
   #toast.show{opacity:1}
-  #toast.giant-size{top:20%;font-size:clamp(17px,3vw,26px)}
+  #toast.giant-size{top:16%;font-size:clamp(17px,3vw,26px)}
   #prog{position:absolute;left:50%;bottom:160px;transform:translateX(-50%);width:160px;height:14px;background:#0008;border-radius:8px;
     border:2px solid #fff;overflow:hidden;opacity:0}
   #prog.show{opacity:1}
@@ -1111,7 +1111,7 @@ if (freeExplore) CHARS.push(
   { id:'doom', name:'דוקטור דום', speed:9.2, jump:12.5, fly:true,
     pow:'✨ החזיקו קפיצה כדי לרחף ולעוף', build:buildDoom },
   { id:'venom', name:'ונום', speed:10, jump:14, dbl:true, strong:true, resize:true,
-    pow:'חמישה גדלים • קפיצה כפולה', build:buildVenom },
+    pow:'מגה ונום פי 60 • קפיצה כפולה', build:buildVenom },
 );
 const TONY_SUIT = iron({ motion: 'agile', legs: '#b3121b', feet: '#d4a017', hips: '#d4a017', torso: '#b3121b', arms: '#b3121b', hands: '#d4a017', headColor: '#b3121b', gold: '#d4a017' });
 
@@ -3431,6 +3431,7 @@ function setCharacter(i, keepPos) {
   refreshPlayerArmor();
   if (old) { burstSparkle(P.pos.x, P.pos.y + 1.2, P.pos.z, 30); sfx(660, 0.15, 'triangle', 0.06, 400); }
   updateCamDist();
+  if (old) camTarget.set(P.pos.x,P.pos.y+P.h*0.75,P.pos.z);
 }
 const ARMOR_NAMES = ['טוני סטארק','איירון מן','הלק באסטר'];
 const ARMOR_ACTIONS = ['להרכיב איירון מן','להרכיב הלק באסטר','להסיר את השריון'];
@@ -3442,8 +3443,8 @@ const canPushHeavy = () => P.c.strong || isHulkbuster();
 // Each press makes the Hulkbuster bigger; the last size is the golden Super Hulkbuster.
 // Hulkbuster grows to a real giant; the Green Giant, Mr. Krabs, Patrick and SpongeBob grow a little with X.
 const GROW_SETS = {
-  venom: { sizes:[1,2,4,9,18], names:['ונום','ונום גדול','ונום ענק','ונום בגובה בניין','ונום בשמיים'],
-    aura:'#d3dbff', superToast:'ונום הגיע עד העננים!' },
+  venom: { sizes:[1,2,4,9,18,60], names:['ונום','ונום גדול','ונום ענק','ונום בגובה בניין','ונום בשמיים','מגה ונום'],
+    aura:'#83faff', superToast:'⚡ מגה ונום! פי 60 ⚡' },
   hulk: { sizes: [1.5, 3, 8, 16, 30], names: ['הלק באסטר', 'הלק באסטר גדול', 'הלק באסטר ענק', 'הלק באסטר בגודל בניין', 'סופר הלק באסטר'], superLast: true },
   small: { sizes: [1, 1.35, 1.75] },
   // Hulk keeps growing until he is as big as the city.
@@ -3520,6 +3521,7 @@ function growHulkbuster(direction = 1) {
     toast(`${growNameAt(0)} משיל שכבות ומתכווץ... ✨`, 2.6);
   } else if (next === max && (cfg.superLast || cfg.superToast)) {
     toast(cfg.superToast || '⭐ סופר הלק באסטר! ⭐', 3);
+    if (P.c.resize) sfx(55,1.35,'triangle',0.13,235);
     fanfare();
   } else {
     toast(`${growNameAt(next)}! ${'⬆️'.repeat(next)}`, 2);
@@ -3607,8 +3609,10 @@ function updateGrow(dt) {
   const g = P.growAnim;
   if (g) {
     const shrinking = g.to < g.from;
-    g.t = Math.min(1, g.t + dt / (P.c.resize ? 0.68 : shrinking ? SHRINK_SECONDS : 0.9));
+    g.t = Math.min(1, g.t + dt / (P.c.resize ? (Math.max(g.from,g.to)>18 ? 1.45 : 0.68) : shrinking ? SHRINK_SECONDS : 0.9));
     const k = g.t;
+    if (P.c.resize && g.level===growMax() && !shrinking && Math.hypot(P.vel.x,P.vel.z)<0.1)
+      P.yaw = lerpAngle(P.yaw,camYaw,1-Math.exp(-dt*5));
     let ease;
     if (P.c.resize) {
       ease = k*k*(3-2*k);
@@ -3662,7 +3666,7 @@ function updateGrow(dt) {
   if (superAura.visible) {
     const sc = growSize();
     superAura.userData.ring.material.color.set(auraColor);
-    superAura.userData.stars[0].material.color.set(P.m.isSuper ? '#fff1a8' : '#e8ffd4');
+    superAura.userData.stars[0].material.color.set(P.m.isSuper ? '#fff1a8' : P.c.resize ? '#96faff' : '#e8ffd4');
     superAura.position.copy(P.pos);
     const ring = superAura.userData.ring;
     ring.scale.setScalar(sc * (1.1 + Math.sin(time * 4) * 0.08));
@@ -3683,7 +3687,7 @@ function refreshGrowButton() {
   const max = growMax(), lvl = P.growAnim ? P.growAnim.level : P.grow || 0;
   const dots = '●'.repeat(lvl) + '○'.repeat(max - lvl);
   if (P.c.resize) {
-    b.textContent = '⬆️ לגדול  ' + dots;
+    b.textContent = lvl === max ? '⚡ מגה ×60' : lvl === max-1 ? '⚡ להפוך למגה ונום' : '⬆️ לגדול  ' + dots;
     b.disabled = !!P.growAnim || lvl === max;
     b.classList.toggle('max',lvl === max);
     return;
@@ -3699,6 +3703,7 @@ function refreshPlayerArmor() {
   const tony = P.c.suit;
   $('charName').textContent = canGrow() && P.grow ? growNameAt(P.grow) : tony ? ARMOR_NAMES[P.armor] : P.c.name;
   $('charPow').textContent = isHulkbuster() && P.grow === growMax() ? '⭐ ענק זהב • 🚀 טס • 💪 הכי חזק' :
+    P.c.resize && P.grow === growMax() ? 'צעדים שמרעידים את העיר' :
     canGrow() && P.grow ? '⬆️ גדול יותר • קופץ גבוה יותר' :
     !tony ? P.c.pow : P.armor === 2 ? '🚀 טיסה גבוהה • 💪 כוח' :
     P.armor === 1 ? '🚀 החזיקו קפיצה כדי לטוס' : '⚡ שלוש צורות שריון';
@@ -4181,7 +4186,7 @@ function updatePlayer(dt) {
   let mx = rx * move.x + fx * move.y, mz = rz * move.x + fz * move.y;
   const len = Math.hypot(mx, mz);
   const big = growSize();
-  const spd = (hulk ? 8 : c.speed * (P.armor === 1 ? 1.15 : 1)) * Math.min(2.5, 1 + (big - 1) * 0.1) * (P.flying && c.flyFast ? 1.4 : 1);
+  const spd = (hulk ? 8 : c.speed * (P.armor === 1 ? 1.15 : 1)) * Math.min(2.5 + megaAmount()*4, 1 + (big - 1) * 0.1) * (P.flying && c.flyFast ? 1.4 : 1);
   const locked = harbor.liftTime > 0 || !!P.assembly;
   P.vel.x = locked ? 0 : mx * spd;
   P.vel.z = locked ? 0 : mz * spd;
@@ -4270,7 +4275,8 @@ function updatePlayer(dt) {
       Math.hypot(P.pos.x - STARK_TOWER.x, P.pos.z - STARK_TOWER.z) < 11)
     hint = 'היכנסו למגדל סטארק דרך הלובי.';
   if (!hint && c.resize && !P.growAnim && !touchMode)
-    hint = padOn ? 'B לגדול • X להקטין' : 'G לגדול • E להקטין';
+    hint = P.grow === growMax() ? '' : P.grow === growMax()-1 ? `⚡ לחצו ${growName()} כדי להפוך למגה ונום` :
+      padOn ? 'B לגדול • X להקטין' : 'G לגדול • E להקטין';
   if (!hint && growsWithG() && !P.growAnim && P.grow < growMax()) hint = `לחצו ${growName()} כדי לגדול ⬆️`;
   if (!hint && c.growX && !P.growAnim) hint = P.grow >= growMax() ? `לחצו ${actName()} כדי לחזור לגודל רגיל` : `לחצו ${actName()} כדי לגדול ⬆️`;
   if (!hint && (c.suit || c.shift)) hint = `לחצו ${actName()} כדי ${transformAction()}`;
@@ -4303,7 +4309,7 @@ function updatePlayer(dt) {
   m.root.position.copy(P.pos); m.root.rotation.y = P.yaw;
   P.celebrate = Math.max(0, P.celebrate - dt);
   animateCharacter(m, dt, {
-    speed: velocity, ground: P.onGround, vy: P.vel.y, flight: P.flying && canFly(),
+    speed: velocity / (1 + megaAmount()*11), ground: P.onGround, vy: P.vel.y, flight: P.flying && canFly(),
     pointing: !!webZip.target,
     float: P.c.float && held.jump && P.vel.y < 0,
     building: !!pile && pile.progress > 0, cheer: P.celebrate > 0 && P.onGround && velocity < 1,
@@ -4437,7 +4443,6 @@ function updateBuddyBubble() {
   const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
   const margin = Math.min(145, innerWidth * 0.44);
   const narrow = innerWidth <= 510 && innerHeight > innerWidth;
-
   const roomDock = freeExplore && (!!cameraRoom || giantWalk());
   const docked = roomDock || Math.abs(v.z) > 1 || x < margin || x > innerWidth - margin ||
     y < (narrow ? innerHeight * 0.64 : Math.min(260, innerHeight * 0.44)) || y > innerHeight * 0.73;
@@ -4518,10 +4523,113 @@ function updateCutawayWalls(room) {
     }
   }
 }
+// The horizon is scenery only. Keep the playable city and its collision budget unchanged.
+const megaAmount = () => P.c.id === 'venom' ? clamp((growSize()-18)/42,0,1) : 0;
+const dusk = new THREE.Color('#ffac99');
+let panorama;
+function makePanorama() {
+  const group = new THREE.Group();
+  scene.add(group);
+  const skyMap = canvasTex(2048,1024,(g,w,h)=>{
+    const sky = g.createLinearGradient(0,300,0,535);
+    for (const [stop,color] of [[0,'#101336'],[0.38,'#31347d'],[0.64,'#9753bc'],[0.83,'#fa789b'],[1,'#ffac99']]) sky.addColorStop(stop,color);
+    g.fillStyle=sky; g.fillRect(0,0,w,h);
+    const random=cityChunkRandom(90,7);
+    for(let i=0;i<930;i++){
+      const x=random()*w,y=random()*457,r=random()*1.2;
+      g.fillStyle='#fff9ed'; g.fillRect(x,y,r,r);
+      if(r>1.13){g.fillRect(x-2,y,5,0.6);g.fillRect(x,y-2,0.6,5);}
+    }
+    // A striped sun and a ringed moon on opposite sides of the city.
+    for(const x of [390,1414]){
+      g.save(); g.translate(x,451);
+      const sun=x===1414;
+      const glow=g.createRadialGradient(0,0,27,0,0,82);
+      glow.addColorStop(0,sun?'#ffb263bb':'#9cddff88');glow.addColorStop(1,'#ffffff00');
+      g.fillStyle=glow;g.fillRect(-82,-82,164,164);
+      g.beginPath();g.arc(0,0,31,0,PI*2);
+      const disk=g.createLinearGradient(0,-30,0,30);
+      disk.addColorStop(0,sun?'#fffdd5':'#c6fbff');disk.addColorStop(1,sun?'#ffbc74':'#674fcf');
+      g.fillStyle=disk;
+      if(sun){
+        g.clip();g.fillRect(-32,-32,64,36);
+        for(let i=0;i<4;i++)g.fillRect(-32,6+7*i,64,5-i);
+      } else {
+        g.fill();g.rotate(-0.28);g.strokeStyle='#fff0c4';g.lineWidth=3;
+        g.beginPath();g.ellipse(0,0,54,11,0,-0.95,PI+0.95);g.stroke();
+      }
+      g.restore();
+    }
+  });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1,64,32),
+    new THREE.MeshBasicMaterial({map:skyMap,fog:false,side:THREE.BackSide,transparent:true,depthWrite:false}));
+  dome.renderOrder=-10; group.add(dome);
+  const lights=canvasTex(64,128,g=>{
+    const random=cityChunkRandom(14,18);
+    g.fillStyle='#363465';g.fillRect(0,0,64,128);
+    for(let y=6;y<124;y+=8)for(let x=4;x<62;x+=8){
+      g.fillStyle=random()<0.4?'#ffcf86':random()<0.5?'#68cfff':'#494b80';
+      g.fillRect(x,y,4,4);
+    }
+  });
+  const radius=12, count=(radius*2+1)**2;
+  const towers=new THREE.InstancedMesh(outerCityAssets.facadeBox,new THREE.MeshBasicMaterial({map:lights}),count*8);
+  const streets=new THREE.InstancedMesh(outerCityAssets.pavement,outerCityAssets.street,count);
+  group.add(towers,streets);
+  const matrix=new THREE.Matrix4(), tile=new THREE.Matrix4();
+  const color=new THREE.Color();
+  function rebuild(){
+    let n=0,m=0;
+    for(let dx=-radius;dx<=radius;dx++)for(let dz=-radius;dz<=radius;dz++){
+      const x=cityChunkX+dx,z=cityChunkZ+dz;
+      if(isIslandChunk(x,z) || cityChunks.has(x+','+z))continue;
+      const random=cityChunkRandom(x,z);
+      const cx=(x+0.5)*CITY_CHUNK,cz=(z+0.5)*CITY_CHUNK;
+      streets.setMatrixAt(m++,tile.makeRotationX(-PI/2).setPosition(cx,-0.2,cz));
+      for(const a of [-1,1])for(const b of [-1,1]){
+        const h=9+random()**3*71;
+        const px=cx+a*13,pz=cz+b*13;
+        color.setHex(random()<0.5?0xd5dfff:0xffb6da);
+        towers.setMatrixAt(n,matrix.makeScale(16,h,17).setPosition(px,h/2-0.2,pz));
+        towers.setColorAt(n++,color);
+        if(h>55){
+          towers.setMatrixAt(n,matrix.makeScale(9,12,10).setPosition(px,h+5,pz));
+          towers.setColorAt(n++,color);
+        }
+      }
+    }
+    towers.count=n;streets.count=m;
+    towers.instanceMatrix.needsUpdate=streets.instanceMatrix.needsUpdate=towers.instanceColor.needsUpdate=true;
+  }
+  const ripple = new THREE.Mesh(new THREE.RingGeometry(0.97,1,80),
+    new THREE.MeshBasicMaterial({color:0x9ffaff,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+  ripple.rotation.x=-PI/2;group.add(ripple);
+  let lastX,lastZ,step=-1,age=1;
+  return {group,update(amount,dt){
+    group.visible=amount>0;
+    if(!group.visible){step=-1;age=1;return;}
+    if(lastX!==cityChunkX || lastZ!==cityChunkZ){
+      rebuild(); lastX=cityChunkX;lastZ=cityChunkZ;
+    }
+    dome.position.copy(camera.position);dome.scale.setScalar(camera.far*0.94);
+    dome.material.opacity=amount;
+    const beat=Math.floor(((P.m.pose?.phase || 0)+PI/2)/PI)%2;
+    if(amount>0.94 && P.onGround && (step<0 || (P.m.pose?.gait>0.3 && beat!==step))){
+      step=beat;age=0;ripple.position.set(P.pos.x,1.5,P.pos.z);
+    }
+    if(!P.onGround) step=-1;
+    age=Math.min(1,age+dt*1.5);
+    ripple.scale.setScalar(P.r*(1+age*3.6));
+    ripple.material.opacity=amount*(1-age)*0.94;
+  }};
+}
+
+
 function updateCamera(dt) {
+  const mega=megaAmount();
   const outer = freeExplore && outsideIsland(P.pos.x, P.pos.z);
   const coastal = outer ? 0 : clamp((-P.pos.x - 23) / 37, 0, 1);
-  scene.background.copy(islandSky).lerp(shoreColor, coastal);
+  scene.background.copy(islandSky).lerp(shoreColor, coastal).lerp(dusk,mega);
   scene.fog.color.copy(scene.background);
   if (freeExplore) {
     scene.fog.far = compactDisplay ? 116 : 167;
@@ -4529,7 +4637,7 @@ function updateCamera(dt) {
     // When the hero is a giant the camera is far away; push the fog back so the giant stays clear.
     const giantFog = Math.max(0, camDist - 30);
     scene.fog.near += giantFog * 1.6; scene.fog.far += giantFog * 1.9;
-    const wantFar = Math.max(500, scene.fog.far + 40);
+    const wantFar = mega>0 ? 2200 : Math.max(500, scene.fog.far + 40);
     if (camera.far !== wantFar) { camera.far = wantFar; camera.updateProjectionMatrix(); }
   }
   if (Math.abs(camInput) > 0.01) { camYaw += camInput * dt * 2.2; lastCamInput = time; }
@@ -4537,7 +4645,7 @@ function updateCamera(dt) {
   const room = giantWalk() ? null : TOWER.room || STARK_TOWER.room || indoorRooms.find(room => room.inside) || null;
   indoorView += ((room ? 1 : 0) - indoorView) * (1 - Math.exp(-dt * 7));
   const portrait = camera.aspect < 0.92;
-  indoorTarget.set(P.pos.x, P.pos.y + P.h * 0.75, P.pos.z);
+  indoorTarget.set(P.pos.x, P.pos.y + P.h * (0.75-0.16*mega), P.pos.z);
   if (room) {
     const blend = 0.49 * indoorView;
     indoorTarget.x = THREE.MathUtils.lerp(indoorTarget.x, room.x, blend);
@@ -4548,12 +4656,21 @@ function updateCamera(dt) {
   const pitch = THREE.MathUtils.lerp(camPitch, clamp(camPitch + 0.53, 0.78, 1.10), indoorView);
   const roomSpan = room ? Math.max(room.halfX, room.halfZ) : 6.45;
   const wideDistance = (6 + roomSpan * 1.27) * (portrait ? 1.11 : 1) * clamp(camZoom, 0.87, 1.2);
-  const d = THREE.MathUtils.lerp(camDist * camZoom, wideDistance, indoorView);
+  const framing = clamp(0.78/camera.aspect,1,2.8);
+  const fit = P.c.resize ? clamp((growSize()-2)/14,0,1) : 0;
+  const zoom = THREE.MathUtils.lerp(camZoom,framing*clamp(camZoom,0.95,1.25),fit);
+  const d = THREE.MathUtils.lerp(camDist*zoom, wideDistance, indoorView);
+  if (mega>0) {
+    scene.fog.near = THREE.MathUtils.lerp(scene.fog.near,d+40,mega);
+    scene.fog.far = THREE.MathUtils.lerp(scene.fog.far,d+520,mega);
+    if (!panorama) panorama=makePanorama();
+  }
   const fov = THREE.MathUtils.lerp(58, portrait ? 72 : 64, indoorView);
   if (Math.abs(camera.fov - fov) > 0.025) { camera.fov = fov; camera.updateProjectionMatrix(); }
   camera.position.set(camTarget.x + Math.sin(camYaw) * Math.cos(pitch) * d, camTarget.y + Math.sin(pitch) * d, camTarget.z + Math.cos(camYaw) * Math.cos(pitch) * d);
   if (camera.position.y < 0.6) camera.position.y = 0.6;
   camera.lookAt(camTarget);
+  panorama?.update(mega,dt);
   camera.updateMatrixWorld();
   roomFill.intensity = indoorView * 0.26;
   updateCutawayWalls(room);
