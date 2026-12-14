@@ -205,6 +205,14 @@
     .free-explore .bub2.room-docked{max-width:31vw;padding:6px;font-size:12px}
     .free-explore #hint{bottom:var(--b);max-width:31vw}
   }
+  #touch #tChest{right:130px;bottom:142px;width:68px;height:68px;line-height:1.1;font-size:13px;color:white;background:#653116ed;border:2px solid #ffc763;touch-action:none}
+  #touch #tChest.on{background:#bd5011;box-shadow:0 0 16px #ffbc49}
+  @media(pointer:coarse){
+    #touch #tChest{right:calc(var(--r) + 73px);bottom:calc(var(--b) + 124px);width:58px;height:58px}
+  }
+  @media(pointer:coarse) and (orientation:landscape) and (max-height:520px){
+    #touch #tChest{right:calc(var(--r) + 202px);bottom:calc(var(--b) + 34px)}
+  }
 </style>
 <link rel="stylesheet" href="game-tools.css">
 </head>
@@ -254,6 +262,7 @@
   <div id="joy"><div id="knob"></div></div>
   <div class="tb" id="tJump">קפיצה</div>
   <div class="tb" id="tAct">פעולה</div>
+  <div class="tb hidden" id="tChest" aria-label="החזיקו וגררו כדי לכוון את לייזר החזה">לייזר<br>חזה</div>
   <div class="tb" id="tNext">דמות<br>הבאה</div>
 </div>
 
@@ -566,6 +575,9 @@ function buildHulkbuster(superSuit) {
   }
 
   const model = { root, body, legs, arms, elbows, head, motion: 'heavy', h: 3.675, r: 0.7875 };
+  model.reactorSocket=new THREE.Object3D();
+  model.reactorSocket.position.set(0,superSuit?2.54:2.56,0.98);
+  body.add(model.reactorSocket);
   addFlames(model, [[legs[0], 0, -1.49, 0.13], [legs[1], 0, -1.49, 0.13]], 1.72);
   return model;
 }
@@ -4498,8 +4510,9 @@ function readPad() {
 }
 function readInput() {
   KEYS.forEach(k => prevHeld[k] = held[k]);
-  let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-  let my = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  const aiming=state==='play' && isHulkbuster() && (keys.KeyR || chest.active);
+  let mx = (keys.KeyD || (!aiming && keys.ArrowRight) ? 1 : 0) - (keys.KeyA || (!aiming && keys.ArrowLeft) ? 1 : 0);
+  let my = (keys.KeyW || (!aiming && keys.ArrowUp) ? 1 : 0) - (keys.KeyS || (!aiming && keys.ArrowDown) ? 1 : 0);
   held.jump = !!(keys.Space || touchHeld.jump);
   held.act = !!(keys.KeyE || keys.KeyJ || keys.KeyF || touchHeld.act);
   held.next = !!(keys.KeyQ || keys.Tab || touchHeld.next);
@@ -4514,7 +4527,7 @@ function readInput() {
     // B grows the Hulkbuster; for everyone else it is an action button like X.
     if (growsWithG()) held.grow = held.grow || gp.bb; else held.act = held.act || gp.bb;
     held.act = held.act || gp.x;
-    held.next = held.next || gp.rb || gp.rt; held.prev = gp.lb || gp.lt;
+    held.next = held.next || gp.rb || (gp.rt && !isHulkbuster()); held.prev = gp.lb || gp.lt;
     camInput -= gp.rx * 1.6; camPitchInput = gp.ry;
     const edge = k => gp[k] && !padPrev[k];
     if (Object.keys(gp).some(k => gp[k] === true && !padPrev[k])) initAudio();
@@ -4562,7 +4575,8 @@ addEventListener('pointermove', e => {
     pinchDistance=span;
   }else{
     camYaw-=dx*0.006;
-    camPitch=clamp(camPitch+dy*0.004,0.08,1.15);
+    if(chest.active)chest.pitch=clamp(chest.pitch-dy*0.006,-1.54,1.54);
+    else camPitch=clamp(camPitch+dy*0.004,0.08,1.15);
   }
   lastCamInput=time;
 });
@@ -4597,7 +4611,7 @@ let AC = null;
 const soundSettings = GameTools.audioSettings();
 const padViewer = GameTools.gamepadView([
   ['סטיק שמאלי / חיצים','תנועה'],['סטיק ימני','סיבוב והטיית מצלמה'],['A','קפיצה / טיסה'],
-  ['X','פעולה'],['B','הלק באסטר: לגדול (אחרים: פעולה)'],['Y','בחירת דמות'],['LB / LT · RB / RT','דמות קודמת / הבאה'],
+  ['X','פעולה'],['B','הלק באסטר: לגדול (אחרים: פעולה)'],['Y','בחירת דמות'],['LB / LT · RB','דמות קודמת / הבאה'],['RT','הלק באסטר • החזיקו וכוונו עם הסטיק הימני'],
   ...(freeExplore ? [['View','מפת העיר']] : [['View','הדרכה'],['R3','בקשת עזרה']]),
   ['Menu','עצירה'],
 ]);
@@ -4796,6 +4810,103 @@ function updateWebLine() {
 // A short, non-colliding light show. Follow the suit's actual hand and chest
 // joints so jumping and flying don't leave the light trails behind.
 const cosmic = { time:4, pose:0, ready:false, effect:null };
+// A held, player-directed light effect. The planet sequence keeps its own timer.
+const chest={active:false,pitch:0,pointer:null,dx:0,dy:0,effect:null};
+function releaseChest(){
+  chest.pointer=null;
+  chest.dx=chest.dy=0;
+  chest.active=false;
+  $('tChest').classList.remove('on');
+  if(chest.effect)chest.effect.group.visible=false;
+}
+const chestButton=$('tChest');
+chestButton.addEventListener('pointerdown',e=>{
+  if(chest.pointer!==null)return;
+  initAudio();
+  chest.pointer=e.pointerId;
+  chest.x=e.clientX;chest.y=e.clientY;
+  chestButton.setPointerCapture(e.pointerId);
+  chestButton.classList.add('on');
+});
+chestButton.addEventListener('pointermove',e=>{
+  if(e.pointerId!==chest.pointer)return;
+  const steer=v=>Math.sign(v)*clamp((Math.abs(v)-5)/42,0,1);
+  chest.dx=steer(e.clientX-chest.x);
+  chest.dy=steer(e.clientY-chest.y);
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture']){
+  chestButton.addEventListener(event,e=>{if(e.pointerId===chest.pointer)releaseChest();});
+}
+addEventListener('blur',releaseChest);
+function updateChestInput(dt){
+  const available=isHulkbuster() && !P.growAnim && !P.assembly && cosmic.time>=3.65;
+  chestButton.classList.toggle('hidden',!available);
+  if(!available || !(keys.KeyR || padPrev.rt || chest.pointer!==null)){
+    if(chest.active || chest.pointer!==null)releaseChest();
+    return;
+  }
+  if(!chest.active){
+    chest.active=true;
+    chest.pitch=0;
+    sfx(190,0.32,'triangle',0.09,610);
+  }
+  const turn=(keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0);
+  const tilt=(keys.ArrowUp?1:0)-(keys.ArrowDown?1:0);
+  camYaw+=((camInput+turn)*2.2-chest.dx*2.8)*dt;
+  chest.pitch=clamp(chest.pitch+(tilt-camPitchInput-chest.dy)*dt*1.6,-1.54,1.54);
+  camInput=camPitchInput=0;
+  lastCamInput=time;
+}
+function createChestLight(){
+  const group=new THREE.Group();scene.add(group);
+  const layers=[0xffffff,0xffda55,0xff7825].map((color,i)=>{
+    const layer=new THREE.Mesh(GEO.cyl,new THREE.MeshBasicMaterial({
+      color,fog:false,transparent:true,opacity:[1,0.74,0.21][i],depthWrite:false,
+      blending:i===2?THREE.AdditiveBlending:THREE.NormalBlending
+    }));
+    layer.renderOrder=6-i;
+    group.add(layer);return layer;
+  });
+  const flares=[0xffed91,0xffae37].map(color=>pickupGlow(group,color,0,1));
+  const up=new THREE.Vector3(0,1,0), box=new THREE.Box3(),ray=new THREE.Ray();
+  const point=new THREE.Vector3(),end=new THREE.Vector3(),focus=new THREE.Vector3();
+  const {origin,direction}=ray;
+  function update(d){
+    group.visible=true;
+    const h=P.h,sy=Math.sin(camYaw),cy=Math.cos(camYaw),cp=Math.cos(chest.pitch);
+    P.yaw=P.m.root.rotation.y=camYaw+PI;
+    const core=P.m.emitters?.[0] || P.m.reactorSocket;
+    core.getWorldPosition(origin);
+    direction.set(-sy*cp,Math.sin(chest.pitch),-cy*cp);
+    let length=camera.far*0.84;
+    if(direction.y<0)length=Math.min(length,Math.max(0,-origin.y/direction.y));
+    // Clip the glow to nearby scenery without changing anything in the city.
+    for(const s of solids){
+      box.min.set(s.minX,s.minY,s.minZ);box.max.set(s.maxX,s.maxY,s.maxZ);
+      if(!box.containsPoint(origin) && ray.intersectBox(box,point))length=Math.min(length,origin.distanceTo(point));
+    }
+    ray.at(length,end);
+    const pulse=1+0.1*Math.sin(time*25);
+    layers.forEach((layer,i)=>{
+      layer.position.lerpVectors(origin,end,0.5);
+      layer.quaternion.setFromUnitVectors(up,direction);
+      const w=h*pulse*[0.022,0.047,0.105][i];
+      layer.scale.set(w,length,w);
+    });
+    flares[0].position.copy(origin);
+    flares[1].position.copy(end).addScaledVector(direction,-0.035*h);
+    for(const flare of flares)flare.scale.setScalar(h*pulse*0.54);
+    // Keep both the suit and the beam visible over the right shoulder.
+    const offset=d*Math.min(0.72,camera.aspect*0.55);
+    camera.position.copy(origin).addScaledVector(direction,-d*0.84);
+    camera.position.x+=cy*offset;
+    camera.position.z-=sy*offset;
+    camera.position.y=Math.max(0.6,camera.position.y+d*0.31);
+    camera.lookAt(ray.at(d*0.53,focus));
+  }
+  return {group,update};
+}
+
 function updateCosmic(dt) {
   const ready=!!P.m.emitters?.length && !P.growAnim && !P.assembly;
   if(ready!==cosmic.ready){
@@ -4891,6 +5002,7 @@ function createStarlight(){
 
 function updatePlayer(dt) {
   updateCosmic(dt);
+  updateChestInput(dt);
   const c = P.c;
   const xBefore = P.pos.x, zBefore = P.pos.z;
   const startedGrounded = P.onGround;
@@ -5013,7 +5125,11 @@ function updatePlayer(dt) {
   } else if (!hint && (c.suit || c.shift)) hint = `לחצו ${actName()} כדי ${transformAction()}`;
   if (!hint && c.heartPulse) hint = `לחצו ${actName()} לדופק לב משמח 💗`;
   if (!hint && c.web && !webZip.target) hint = `לחצו ${actName()} ליד בניין כדי להימשך לגג`;
-  setHint(hint);
+  if(hulk && !touchMode && !chest.active && !P.growAnim && cosmic.time>=3.65){
+    const aimHelp=padOn?'לייזר חזה • החזיקו RT וכוונו בסטיק הימני':'לייזר חזה • החזיקו R וכוונו בחיצים';
+    hint=aimHelp+(hint?'  |  '+hint:'');
+  }
+  setHint(chest.active ? "" : hint);
   // character switching
   if (c.resize && pressed('act')) growHulkbuster(-1);
   else if (pressed('grow')) growHulkbuster();
@@ -5171,7 +5287,7 @@ const buddyBubbleAnchor = new THREE.Vector3();
 function updateBuddyBubble() {
   const bubble = $('bubble2');
   const marker = $('buddyFollowMark');
-  const showSpeech = BUD.sayT > 0 && !cosmic.pose && racer.velocity<15;
+  const showSpeech = BUD.sayT > 0 && !cosmic.pose && !chest.active && racer.velocity<15;
   $('toast').classList.toggle('giant-size', giantWalk());
   if (state !== 'play' || !BUD.m || P.assembly || (!showSpeech && !BUD.target)) {
     bubble.classList.add('hidden');
@@ -5469,6 +5585,11 @@ function updateCamera(dt) {
     cosmic.effect.group.visible=cosmic.pose>0;
     if(cosmic.pose>0)cosmic.effect.update(d);
   }
+  if(chest.active && (!isHulkbuster() || P.growAnim || P.assembly))releaseChest();
+  if(chest.active){
+    if(!chest.effect)chest.effect=createChestLight();
+    chest.effect.update(d);
+  }
   panorama?.update(mega,dt,radius);
   camera.updateMatrixWorld();
   roomFill.intensity = indoorView * 0.26;
@@ -5612,6 +5733,7 @@ function setFocus(i) { const f = focusables(); f.forEach(e => e.classList.remove
   } }
 let keyUsed = false;
 function show(name) {
+  if(name!=='play')releaseChest();
   ['menu', 'pick', 'pause', 'win', 'mapMenu'].forEach(n => $(n).classList.toggle('hidden', n !== name));
   $('hud').classList.toggle('hidden', !(name === 'play'));
   $('touch').classList.toggle('hidden', !(name === 'play' && touchMode));
@@ -5667,8 +5789,8 @@ function configureFreeExplore() {
   $('bReset').classList.remove('focusable');
   $('bExploreHome').classList.remove('hidden');
   $('bExploreHome').classList.add('focusable');
-  for (const el of document.querySelectorAll('[data-mode-keyboard]')) el.textContent = ' • E לשינוי הצורה של סוניק • H למפת העיר';
-  for (const el of document.querySelectorAll('[data-mode-gamepad]')) el.textContent = ' • X לשינוי הצורה של סוניק • כפתור התצוגה למפת העיר';
+  for (const el of document.querySelectorAll('[data-mode-keyboard]')) el.textContent = ' • בהלק באסטר החזיקו R וכוונו את לייזר החזה בחיצים או בגרירת העכבר • E לשינוי הצורה של סוניק • H למפת העיר';
+  for (const el of document.querySelectorAll('[data-mode-gamepad]')) el.textContent = ' • בהלק באסטר החזיקו RT וכוונו בסטיק הימני • X לשינוי הצורה של סוניק • כפתור התצוגה למפת העיר';
   const list = $('explorePlaces');
   for (const place of explorePlaces) {
     const button = document.createElement('button');
