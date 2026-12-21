@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>המשחקים של גיא</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="store/style.css">
+<link rel="stylesheet" href="store/style.css?v=2">
 <script defer src="game-tools.js"></script>
-<script defer src="store/home.js"></script>
+<script defer src="store/home.js?v=2"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -20,21 +20,17 @@
   </div>
 </div></header>
 <main class="wrap">
-  <section id="hero" aria-label="משחקים נבחרים">
-    <div class="art"></div>
+  <section id="hero" aria-label="המשחק הראשי">
+    <div class="art art2"></div>
     <div class="copy">
-      <strong data-icon="star">משחק נבחר</strong>
-      <div aria-live="polite"><h2></h2><p></p></div>
-      <div class="actions"><a id="play" data-icon="play">שחקו עכשיו</a><button class="save" data-icon="heart"></button></div>
-    </div>
-    <div class="slider" dir="ltr">
-      <button id="prev" aria-label="הקודם" data-icon="left"></button>
-      <div id="dots"></div>
-      <button id="next" aria-label="הבא" data-icon="right"></button>
+      <strong data-icon="star">המשחק הראשי</strong>
+      <h2>טיול חופשי בעיר</h2>
+      <p>בחרו גיבור, צאו לריצה בעיר עם הזריחה וגדלו בחמישה שלבים עד שתעברו את גורדי השחקים!</p>
+      <div class="actions"><a id="play" href="./free-roam/index.html" data-icon="play">שחקו עכשיו</a><button class="save" data-icon="heart"></button></div>
     </div>
   </section>
   <div class="heading">
-    <h2 data-icon="grid"><span>כל המשחקים</span><small></small></h2>
+    <h2 data-icon="grid"><span>משחקים נוספים</span><small></small></h2>
     <button id="random" data-icon="shuffle">משחק אקראי</button>
   </div>
   <div id="games"></div>

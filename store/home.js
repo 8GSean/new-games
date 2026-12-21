@@ -7,24 +7,22 @@ const icons = {
   grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   play:'M6 4Q6 2 8 3l13 8q2 1 0 2L8 21q-2 1-2-1Z',
   star:'m12 2 3 6.4 7 1-5 5 .9 7L12 18l-6 3.4 1-7-5-5 7-1Z',
-  left:'m15 6-6 6 6 6', right:'m9 6 6 6-6 6',
   shuffle:'M3 6h2q3 0 5 3M3 18h2c6 0 8-12 14-12h2m-3-3 3 3-3 3m-4 6q2 3 5 3h2m-3-3 3 3-3 3'
 };
 const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`;
 document.querySelectorAll('[data-icon]').forEach(el => el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
 const games = [
-  {name:'מרוץ הרוח', genre:'מרוצים', url:'./wind-run/index.html', description:'רוצו עם ניצוץ הקיפוד בין גבעות ירוקות ומפלים כחולים, אספו גבישים והפעילו את צורת הזהב!'},
-  {name:'עולם הענק האדום', genre:'הרפתקה', url:'./red-giant/index.html', description:'עזרו לענקים למצוא את החלקים האבודים, בנו גשר וחפשו את כל 13 לבני הזהב.'},
-  {name:'טיול חופשי בעיר', genre:'עולם פתוח', url:'./free-roam/index.html', description:'בחרו גיבור, צאו לריצה בעיר עם הזריחה וגדלו בחמישה שלבים עד שתעברו את גורדי השחקים!'},
-  {name:'טיול חופשי באי', genre:'חקירה', url:'./red-giant/index.html?mode=explore', description:'צאו לסיבוב בקרוסלה, נגנו בתיאטרון ועלו לגג מגדל הנוקמים כדי לראות את כל האי.'}
+  {name:'מרוץ הרוח', genre:'מרוצים', url:'./wind-run/index.html'},
+  {name:'עולם הענק האדום', genre:'הרפתקה', url:'./red-giant/index.html'},
+  {name:$('#hero h2').textContent, genre:'עולם פתוח', url:$('#play').getAttribute('href')},
+  {name:'טיול חופשי באי', genre:'חקירה', url:'./red-giant/index.html?mode=explore'}
 ];
 const storageKey = 'guy-games.favorites';
 let saved = new Set();
 try { saved = new Set(JSON.parse(localStorage.getItem(storageKey))); } catch {}
 // Keep game IDs stable for saved favorites and artwork.
 const displayOrder = [2,1,3,0];
-let slide = 0;
-let selected = displayOrder[slide];
+const mainGame = displayOrder[0];
 const cards = games.map(({name,genre,url}, i) => {
   const card = document.createElement('article');
   card.innerHTML = `<a href="${url}"><div class="art art${i}"></div>
@@ -33,25 +31,8 @@ const cards = games.map(({name,genre,url}, i) => {
   card.querySelector('button').onclick = () => toggle(i);
   return card;
 });
-displayOrder.forEach((id,position) => {
-  $('#games').append(cards[id]);
-  const dot = document.createElement('button');
-  dot.setAttribute('aria-label',games[id].name);
-  dot.onclick = () => feature(position);
-  $('#dots').append(dot);
-});
+for (const id of displayOrder) $('#games').append(cards[id]);
 
-function feature(i) {
-  slide = (i + displayOrder.length) % displayOrder.length;
-  selected = displayOrder[slide];
-  const game = games[selected];
-  $('#hero .art').className = 'art art' + selected;
-  $('#hero h2').textContent = game.name;
-  $('#hero p').textContent = game.description;
-  $('#play').href = game.url;
-  [...$('#dots').children].forEach((dot,j) => dot.setAttribute('aria-current',j === slide));
-  mark($('#hero .save'),selected);
-}
 function mark(button,i) {
   button.setAttribute('aria-pressed',saved.has(i));
   button.setAttribute('aria-label',games[i].name + ' במועדפים');
@@ -61,33 +42,30 @@ function toggle(i) {
   else saved.add(i);
   try { localStorage.setItem(storageKey,JSON.stringify([...saved])); } catch {}
   render($('#hero').hidden);
-  if (cards[i].hidden) ($('#games article:not([hidden]) a') || $('#home')).focus();
+  if ($("#hero").hidden && cards[i].hidden) ($('#games article:not([hidden]) a') || $('#home')).focus();
 }
 function render(filtered) {
   $('#hero').hidden = filtered;
   $('#home').setAttribute('aria-pressed',!filtered);
   $('#favorites').setAttribute('aria-pressed',filtered);
-  $('.heading span').textContent = filtered ? 'המועדפים שלי' : 'כל המשחקים';
+  $('.heading span').textContent = filtered ? 'המועדפים שלי' : 'משחקים נוספים';
   cards.forEach((card,i) => {
     mark(card.querySelector('button'),i);
-    card.hidden = filtered && !saved.has(i);
+    card.hidden = filtered ? !saved.has(i) : i === mainGame;
   });
   const count = cards.filter(c => !c.hidden).length;
   $('small').textContent = count;
   $('#empty').hidden = count > 0;
   $('#random').hidden = count < 2;
-  mark($('#hero .save'),selected);
+  mark($('#hero .save'),mainGame);
 }
 $('#home').onclick = () => render(false);
 $('#favorites').onclick = () => render(true);
-$('#hero .save').onclick = () => toggle(selected);
-$('#next').onclick = () => feature(slide+1);
-$('#prev').onclick = () => feature(slide-1);
+$('#hero .save').onclick = () => toggle(mainGame);
 $('#random').onclick = () => {
-  const choices = cards.filter(c => !c.hidden);
+  const choices = $('#hero').hidden ? cards.filter(c => !c.hidden) : cards;
   choices[Math.floor(Math.random()*choices.length)].querySelector('a').click();
 };
-feature(0);
 render(false);
 const volume = GameTools.audioSettings();
 
