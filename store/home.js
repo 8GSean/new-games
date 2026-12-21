@@ -96,27 +96,115 @@ const directions = {ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[
 addEventListener('keydown',e => {
   if (directions[e.key]) { e.preventDefault(); move(...directions[e.key]); }
 });
-let last = '';
-function controller() {
-  const pad = Array.from(navigator.getGamepads()).find(Boolean);
+
+// Controller navigation stays on playable tiles. X handles the separate hearts.
+const padBar = $('#padBar');
+const play = $('#play');
+let target, connected = false, last = '', repeatAt = 0;
+function visibleGames() {
+  return [...document.querySelectorAll('#play, article a')].filter(el => el.offsetWidth);
+}
+function gameIndex() {
+  return target === play ? mainGame : cards.indexOf(target?.closest('article'));
+}
+function hints() {
+  $('#saveHint').textContent = saved.has(gameIndex()) ? 'הסרה' : 'שמירה';
+  $('#padVolume').textContent = 'קול ' + volume.level + '%';
+}
+function selectGame(el) {
+  target = el || $('#home');
+  padBar.hidden = false;
+  document.body.classList.add('playing');
+  hints();
+  target.focus({preventScroll:true});
+  if (target === play && $('#hero').offsetTop + $('#hero').offsetHeight < innerHeight - padBar.offsetHeight) return scrollTo(0,0);
+  const tile = target === play ? $('#hero') : target;
+  tile.scrollIntoView({block:'nearest'});
+  if (target.getBoundingClientRect().bottom > padBar.getBoundingClientRect().top)
+    target.scrollIntoView({block:'center'});
+}
+function leavePad(event) {
+  if (padBar.hidden) return;
+  document.body.classList.remove('playing');
+  padBar.hidden = true;
+  if (event?.type !== 'keydown' && document.activeElement === target) target.blur();
+  target = null;
+}
+for (const event of ['pointerdown','keydown','wheel']) addEventListener(event,leavePad,{capture:true});
+function browse(key) {
+  const tiles = visibleGames();
+  const i = tiles.indexOf(target);
+  if (i < 0) return;
+  if (key === 'left' || key === 'right') {
+    // The shelf runs right to left. Wrap through the banner too.
+    selectGame(tiles[(i + (key === 'left' ? 1 : -1) + tiles.length) % tiles.length]);
+    return;
+  }
+  const columns = getComputedStyle($('#games')).gridTemplateColumns.split(' ').length;
+  const first = tiles[0] === play ? 1 : 0;
+  const row = Math.floor((i-first)/columns);
+  if (key === 'up') selectGame(tiles[Math.max(0,i-columns)]);
+  else if (target === play) selectGame(tiles[1]);
+  else if (first+(row+1)*columns < tiles.length)
+    selectGame(tiles[Math.min(i+columns,tiles.length-1)]);
+}
+function padAction(key,pad) {
+  if (!target) {
+    if ($('#audioPanel').matches(':popover-open')) $('#audioPanel').hidePopover();
+    const tiles = visibleGames();
+    selectGame(tiles.includes(document.activeElement) ? document.activeElement : tiles[0]);
+  }
+  if (key === 'A' && target !== $('#home')) return target.click();
+  if (key === 'B' || key === 'Y' || key === 'A') {
+    render(key === 'Y' && !$('#hero').hidden);
+    selectGame(visibleGames()[0]);
+  } else if (key === 'X' && gameIndex() >= 0) {
+    const pos = visibleGames().indexOf(target);
+    toggle(gameIndex());
+    const tiles = visibleGames();
+    selectGame(tiles[Math.min(pos,tiles.length-1)]);
+    const heart = target.closest('article, #hero')?.querySelector('.save');
+    if (heart && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      heart.animate([{scale:1},{scale:1.3},{scale:1}],{duration:260});
+    pad.vibrationActuator?.playEffect?.('dual-rumble',{
+      duration:70,weakMagnitude:.35,strongMagnitude:.1
+    })?.catch(() => {});
+  } else if (key === 'LB' || key === 'RB') {
+    volume.adjust(key === 'RB' ? 5 : -5);
+    hints();
+  } else if (key !== 'X') browse(key);
+}
+function readPad(pad) {
+  const keys = ['A','B','X','Y','LB','RB'];
   const down = i => pad.buttons[i]?.pressed;
-  const key = !pad ? '' : down(0) ? 'A' : down(1) ? 'B' :
-    down(12)||pad.axes[1]<-.6 ? 'ArrowUp' : down(13)||pad.axes[1]>.6 ? 'ArrowDown' :
-    down(14)||pad.axes[0]<-.6 ? 'ArrowLeft' : down(15)||pad.axes[0]>.6 ? 'ArrowRight' : '';
-  if (key && key !== last) {
-    if (key === 'A') {
-      if (document.activeElement === document.body) move(0,1);
-      else document.activeElement.click();
-    } else if (key === 'B') {
-      $('#audioPanel').hidePopover();
-      render(false);
-      $('#play').focus();
-    } else move(...directions[key]);
+  for (let i=0;i<keys.length;i++) if (down(i)) return keys[i];
+  for (const [i,key] of ['up','down','left','right'].entries()) if (down(i+12)) return key;
+  const [x,y] = pad.axes;
+  if (Math.max(Math.abs(x),Math.abs(y)) > .55)
+    return Math.abs(x)>Math.abs(y) ? (x<0?'left':'right') : (y<0?'up':'down');
+  return '';
+}
+function controller(now) {
+  requestAnimationFrame(controller);
+  const pad = GameTools.getGamepad();
+  if (!pad || !document.hasFocus()) {
+    connected = false;
+    last = '';
+    leavePad();
+    return;
+  }
+  const key = readPad(pad);
+  if (!connected) {
+    connected = true;
+    if (document.activeElement === document.body) selectGame(visibleGames()[0]);
+    // A held while returning from a game must not relaunch it.
+    if (key === 'A') last = key;
+  }
+  const repeatable = ['left','right','up','down','LB','RB'].includes(key);
+  if (key && (key !== last || (repeatable && now >= repeatAt))) {
+    repeatAt = now + (key === last ? 180 : 440);
+    padAction(key,pad);
   }
   last = key;
-  requestAnimationFrame(controller);
 }
-if (navigator.getGamepads) {
-  try { controller(); } catch { // Embedded previews may block gamepad access.
-  }
-}
+if (navigator.getGamepads) requestAnimationFrame(controller);
