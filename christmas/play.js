@@ -5,7 +5,7 @@ const forms=[
   ['כועס','ריצה מהירה',0xff4424,.48],
   ['לב רחב','משיכת מתנות',0xff407d,-.12]
 ];
-const scales=[1,1.5,2.5,5,10,20];
+
 const messages=[
  'הגרינץ׳ לקח את המתנות… עכשיו הוא רוצה להחזיר אותן!',
  'מהכפר עולה שירה, גם בלי מתנות…',
@@ -34,11 +34,11 @@ function chime(notes){
   });
 }
 const pos=hero.position,keys=new Set(),formButtons=[...$('forms').children];
-let finishedAt=0,mood=2,stage=0,goal=0,clock=0,vy=0,grounded=true,paused=false;
+let finishedAt=0,mood=2,goal=0,clock=0,vy=0,grounded=true,paused=false;
 let yaw=0,pitch=.19,zoom=1,face=0,burst=0,travel=0;
 const origin=new T.Vector3();
 function sparkle(color){
-  burst=1;origin.copy(pos);origin.y+=hero.scale.x*1.6;
+  burst=1;origin.copy(pos);origin.y+=1.6;
   ring.material.color.setHex(color);
   sparks[0].material.color.setHex(color);
 }
@@ -55,14 +55,10 @@ function transform(i,silent=false){
   face=1.4;
   if(!silent){sparkle(color);chime([392,494,587,784].slice(0,i+1))}
 }
-function grow(){
-  stage=(stage+1)%scales.length;
-  $('size').textContent='×'+scales[stage];
-  sparkle(0xffde65);chime([330,440,660]);
-}
 function jump(){
+  if(riding||nearRide()){ride(!riding);return}
   if(grounded){
-    vy=(mood===0?25:15)*Math.sqrt(hero.scale.x);
+    vy=indoors?11:(mood===0?25:15);
     grounded=false;chime([440,659]);
   }
 }
@@ -77,15 +73,17 @@ function pause(on){
 }
 function restart(){
   gifts.forEach((g,i)=>g.position.set(stops[i][0],0,stops[i][1]));
-  pos.set(0,0,13);stage=goal=vy=yaw=0;pitch=.19;zoom=1;
-  hero.scale.setScalar(1);grounded=true;hero.rotation.y=0;
-  $('size').textContent='×1';transform(2);story();pause(false);
+  if(indoors)visit(false);
+  pos.set(0,0,13);goal=vy=yaw=0;pitch=.19;zoom=1;
+  grounded=true;hero.rotation.y=0;
+  choose(0);transform(2);story();visit(true);pause(false);
 }
 function act(code){
   if(code==='Escape')return pause(!paused);
   if(paused)return;
   if(code==='Space')jump();
-  if(code==='KeyG')grow();
+  if(code==='KeyH')switchPlace();
+  if(code==='KeyC')choose(character+1);
   if(code==='KeyE')transform((mood+1)%4);
   if(code==='KeyQ')face=2;
   if(/^Digit[1-4]$/.test(code))transform(Number(code.slice(-1))-1);
@@ -100,7 +98,7 @@ addEventListener('blur',()=>pause(true));
 $('resume').onclick=()=>pause(false);
 $('menu').onclick=()=>pause(true);
 $('reset').onclick=restart;
-$('grow').onclick=grow;
+$('home').onclick=()=>switchPlace();
 $('jump').onpointerdown=jump;
 formButtons.forEach((b,i)=>b.onclick=()=>transform(i));
 let stickX=0,stickY=0;
@@ -138,7 +136,7 @@ function controls(dt){
   const pad=GameTools.getGamepad();
   if(!!pad!==padActive){
     padActive=!!pad;
-    $('help').textContent=pad?'A קפיצה  •  X רגש  •  B גדילה  •  Y פנים  •  ☰ תפריט':'חיצים לתנועה  •  רווח לקפיצה  •  E רגש  •  G גדילה  •  Q פנים  •  Esc תפריט';
+    $('help').textContent=pad?'LB RB דמות  •  A קפיצה  •  X רגש  •  B בית / כפר  •  Y פנים  •  ☰ תפריט':'חיצים לתנועה  •  C דמות  •  רווח לקפיצה  •  E רגש  •  H בית / כפר  •  Q פנים  •  Esc תפריט';
   }
   const down=i=>!!pad?.buttons[i]?.pressed,press=i=>down(i)&&!prev[i];
   const axis=i=>Math.abs(pad?.axes[i])>.18?pad.axes[i]:0;
@@ -151,9 +149,10 @@ function controls(dt){
     if(press(14)||press(15))volume.adjust(press(15)?5:-5);
   }else{
     if(press(0))jump();
-    if(press(1))grow();
+    if(press(1))switchPlace();
     if(press(2))transform((mood+1)%4);
     if(press(3))face=2;
+    if(press(4)||press(5))choose(character+(press(5)?1:-1));
     yaw-=axis(2)*dt*2.2;
     pitch=clamp(pitch+axis(3)*dt*1.4,.04,1.18);
   }
@@ -162,13 +161,12 @@ function controls(dt){
   return [held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')+stickX+axis(0)+down(15)-down(14),
     held('KeyW','ArrowUp')-held('KeyS','ArrowDown')+stickY-axis(1)+down(12)-down(13)];
 }
-// Keep the familiar camera-relative Free Roam controls as the hero grows.
+// Keep the familiar camera-relative Free Roam controls as the player explores.
 function move(dt,x,y){
-  const size=hero.scale.x+(scales[stage]-hero.scale.x)*(1-Math.exp(-dt*3));
-  hero.scale.setScalar(size);
+
   const fx=-Math.sin(yaw),fz=-Math.cos(yaw);
   const mx=-fz*x+fx*y,mz=fx*x+fz*y,len=Math.hypot(mx,mz);
-  const speed=(mood===2?14:8)*Math.sqrt(size);
+  const speed=indoors?6:(mood===2?14:8);
   const walking=len>.04;
   face=Math.max(0,face-dt);
   if(walking){
@@ -179,20 +177,29 @@ function move(dt,x,y){
   const angle=face>0?yaw:walking?Math.atan2(mx,mz):hero.rotation.y;
   hero.rotation.y+=Math.atan2(Math.sin(angle-hero.rotation.y),Math.cos(angle-hero.rotation.y))*(1-Math.exp(-dt*12));
   vy-=dt*30;
-  if(mood===1)vy=Math.max(vy,-2.7*Math.sqrt(size));
+  if(mood===1)vy=Math.max(vy,-2.7);
   const before=pos.y;
   pos.y+=vy*dt;
   let floor=0;
-  for(const h of houses){
+  if(indoors){
+    pos.x=clamp(pos.x,-11.15,11.15);pos.z=clamp(pos.z,-6.78,7.94);
+    for(const [x,z,w,d,h] of obstructions){
+      const dx=pos.x-x,dz=pos.z-z;
+      if(Math.abs(dx)>=w||Math.abs(dz)>=d)continue;
+      if(before>=h)floor=Math.max(floor,h);
+      else if(w-Math.abs(dx)<d-Math.abs(dz))pos.x=x+(Math.sign(dx)||1)*w;
+      else pos.z=z+(Math.sign(dz)||1)*d;
+    }
+  }else for(const h of houses){
     const dx=pos.x-h.x,dz=pos.z-h.z;
-    if(Math.abs(dx)>4.3||Math.abs(dz)>4.3||size>3)continue;
+    if(Math.abs(dx)>4.3||Math.abs(dz)>4.3)continue;
     if(before>=7 || (Math.abs(dx)<3.8 && Math.abs(dz)<3.8))floor=7;
     else if(Math.abs(dx)>Math.abs(dz))pos.x=h.x+Math.sign(dx)*4.31;
     else pos.z=h.z+(Math.sign(dz)||1)*4.31;
   }
   grounded=pos.y<=floor;
   if(grounded){pos.y=floor;vy=0}
-  head.rotation.x=-Math.min(.5,(size-1)*.03);
+
   const walk=walking&&grounded?Math.sin(travel):0;
   for(const {arm,leg,s} of limbs){
     leg.rotation.x=s*walk*.7;
@@ -202,25 +209,25 @@ function move(dt,x,y){
   body.position.y=Math.abs(walk)*.09+Math.sin(clock*3)*.014;
   head.rotation.z=.045*Math.sin(clock*2);
   heart.scale.setScalar((goal===5?3:1.2)+Math.sin(clock*7)*.11);
-  shade.position.set(pos.x,.01,pos.z);shade.scale.set(.84*size,.01,.55*size);
+  shade.position.set(pos.x,floor+.052,pos.z);shade.scale.set(.84,.01,.55);
 }
 function quest(dt){
-  const size=hero.scale.x;
+
   if(goal<4 && mood===3){
     const item=gifts[goal].position;
-    if(Math.hypot(item.x-pos.x,item.z-pos.z)<13+size){
+    if(Math.hypot(item.x-pos.x,item.z-pos.z)<14){
       item.x+=(pos.x-item.x)*Math.min(1,dt*5);
       item.z+=(pos.z-item.z)*Math.min(1,dt*5);
     }
   }
-  gifts.forEach((g,i)=>{g.rotation.y=clock;g.scale.setScalar(Math.sqrt(size));g.position.y=.33+.25*Math.sin(clock*3+i)});
+  gifts.forEach((g,i)=>{g.rotation.y=clock;g.position.y=.33+.25*Math.sin(clock*3+i)});
   if(goal===5){$('guide').textContent='אפשר להמשיך לטייל או להתחיל מחדש בתפריט';$('arrow').hidden=true;return}
   const dest=gifts[goal]?.position || new T.Vector3();
   const dx=dest.x-pos.x,dz=dest.z-pos.z,d=Math.hypot(dx,dz);
   $('arrow').hidden=false;
   $('arrow').style.transform='rotate('+(Math.atan2(dx,-dz)+yaw)+'rad)';
   $('guide').textContent=(goal<4?'מתנות '+goal+' מתוך 4':'עץ החג')+'  •  '+Math.ceil(d)+' מ׳';
-  if(d<(goal===4?6:1.85)+size*.6){
+  if(d<(goal===4?6.6:2.45)){
     goal++;story();
     if(goal===5){finishedAt=clock;transform(3,true);chime([392,494,587,784,659,784,988,1175])}
     else chime([523,659,784]);
@@ -237,42 +244,53 @@ function effects(dt){
   finale.rotation.y=clock*.48;
   if(goal===5&&burst<=0&&clock-finishedAt<4)sparkle(0xff527b);
   burst=Math.max(0,burst-dt);
-  const s=hero.scale.x;
   ring.visible=burst>0;
-  ring.position.copy(pos);ring.position.y+=.1*s;
-  ring.scale.setScalar((1-burst)*5*s);
+  ring.position.copy(pos);ring.position.y+=.1;
+  ring.scale.setScalar((1-burst)*5);
   sparks.forEach((m,i)=>{
     m.visible=burst>0;
     if(!m.visible)return;
-    const a=i*2.4,r=(1-burst)*s*(2+i%6);
-    m.position.set(origin.x+r*Math.sin(a),origin.y+s*(1-burst)*(i%9-2),origin.z+r*Math.cos(a));
-    m.scale.setScalar(.18*s*burst);m.rotation.y=yaw;m.rotation.z=clock*3;
+    const a=i*2.4,r=(1-burst)*(2+i%6);
+    m.position.set(origin.x+r*Math.sin(a),origin.y+(1-burst)*(i%9-2),origin.z+r*Math.cos(a));
+    m.scale.setScalar(.18*burst);m.rotation.y=yaw;m.rotation.z=clock*3;
   });
   for(let i=1;i<flakes.length;i+=3){
     flakes[i]-=dt*(2+i%5);
     if(flakes[i]<-31)flakes[i]+=62;
   }
   flakeGeo.attributes.position.needsUpdate=true;
-  snowfall.position.copy(pos);snowfall.scale.setScalar(Math.sqrt(s));
+  snowfall.position.copy(pos);
 }
 const look=new T.Vector3();
 function view(){
-  const s=hero.scale.x;
-  const d=zoom*(camera.aspect<.8?9.6:7.8)*s;
-  const tilt=Math.min(1.3,pitch+Math.min(.58,(s-1)*.056));
-  look.copy(pos);look.y+=1.89*s;
+  const d=zoom*(camera.aspect<.8?9.6:7.8)*(riding?1.36:1);
+  const tilt=indoors?clamp(pitch,.14,.86):pitch;
+  look.copy(pos);look.y+=1.89;
   camera.position.set(pos.x+Math.sin(yaw)*Math.cos(tilt)*d,look.y+Math.sin(tilt)*d,pos.z+Math.cos(yaw)*Math.cos(tilt)*d);
+  if(indoors){
+    walls[0].visible=camera.position.z>-8.6;
+    walls[1].visible=camera.position.x>-11.6;
+    walls[2].visible=camera.position.z<8.6;
+    walls[3].visible=camera.position.x<11.6;
+  }
   focusPoint.copy(look);
   camera.lookAt(look);sky.position.copy(camera.position);
-  scene.fog.density=.009/Math.sqrt(s);
+  scene.fog.density=indoors?0:.009;
 }
 let last=performance.now();
 function frame(now){
   const dt=clamp((now-last)/1000,0,.06);last=now;
   const [x,y]=controls(dt);
   if(!paused){
-    clock+=dt;move(dt,x,y);quest(dt);effects(dt);view();renderer.render(scene,camera);
+    clock+=dt;
+    shade.visible=!riding;
+    if(riding)rideFrame(dt);
+    else{
+      move(dt,x,y);
+      if(indoors)interior();
+      else {quest(dt);townLife(dt)}
+    }
+    animateFriends();effects(dt);view();renderer.render(scene,camera);
   }
   requestAnimationFrame(frame);
 }
-transform(2,true);story();requestAnimationFrame(frame);

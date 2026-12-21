@@ -22,6 +22,7 @@ header{display:flex;justify-content:space-between;align-items:flex-start}
 #arrow{display:inline-block;font:bold 24px Arial;margin-left:8px;color:#baff70}
 #arrow[hidden]{display:none}
 #bottom{text-align:center}
+#swap{padding:6px 12px;margin-left:4px;background:#134d56;color:#ffef9f}
 #tip{display:inline-block;padding:6px 18px;margin-bottom:8px}
 #forms button{min-width:95px;border-radius:14px}
 #forms button[aria-pressed=true],.gold{background:#ffe277;color:#22203e;border-color:white;box-shadow:0 0 18px #ffdf7480}
@@ -55,20 +56,20 @@ body:not(.touch) #stick,body:not(.touch) #jump,.touch #help{display:none}
 </style>
 <div id="hud">
 <header>
- <button id="grow">גדילה <span id="size" dir="ltr">×1</span></button>
+ <button id="home">❄ לכפר</button>
  <div id="story" class="panel"><div id="task"></div><div><span id="arrow">↑</span><span id="guide"></span></div></div>
  <button id="menu" aria-label="עצירה והוראות">Ⅱ</button>
 </header>
 <div id="stick"><div id="knob"></div></div><button id="jump">קפיצה</button>
-<div id="bottom"><div id="tip" class="panel" aria-live="polite"></div>
+<div id="bottom"><button id="swap" aria-label="החלפת דמות">↻ הגרינץ׳</button> <div id="tip" class="panel" aria-live="polite"></div>
 <div class="row" id="forms"><button>☀️ שמח</button><button>💧 עצוב</button><button>🔥 כועס</button><button>❤️ לב רחב</button></div>
 <div id="help"></div></div></div>
 <section id="pause" class="panel" hidden>
 <h1>חג המולד של הגרינץ׳</h1>
 <p>הגרינץ׳ לקח את המתנות כדי להשתיק את החג. אבל השירה מהכפר נגעה בליבו. עזרו לו להחזיר אותן ולהאיר את העץ!</p>
-<p>עקבו אחרי החץ ואספו את המתנות. נסו את כל ארבעת הרגשות בכל גודל.</p>
+<p>בקרו אצל מקס, התקרבו לשולחן השחמט וצאו מדלת הכוכב. בכפר נגנו על הקלידים וקפצו על המשטח המפוספס ליד הגלגל הענק כדי לעלות לסיבוב. עקבו אחרי החץ ואספו את המתנות. נסו את כל ארבעת הרגשות עם כל דמות.</p>
 <p>חיצים או סטיק שמאלי לתנועה • גרירה או סטיק ימני למצלמה • גלגלת או צביטה לזום</p>
-<p>רווח / A לקפיצה • E / X לרגש הבא • G / B לגדילה • Q / Y למבט פנים</p>
+<p>C או LB / RB להחלפת דמות • רווח / A לקפיצה • E / X לרגש הבא • H / B לבית ולכפר • Q / Y למבט פנים</p>
 <label>קול <input type="range" dir="ltr" data-game-volume="level"><output id="level"></output></label>
 <button class="gold" id="resume">המשך • A</button>
 <button id="reset">התחלה מחדש • X</button>
@@ -77,5 +78,7 @@ body:not(.touch) #stick,body:not(.touch) #jump,.touch #help{display:none}
 <script src="../free-roam/three.min.js"></script>
 <script src="../game-tools.js"></script>
 <script src="village.js"></script>
-<script src="play.js"></script>
+<script src="play.js?v=home1"></script>
+<script src="home.js?v=home1"></script>
+<script src="friends.js"></script>
 </html>
