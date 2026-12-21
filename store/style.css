@@ -34,6 +34,7 @@ input{display:block;accent-color:var(--lime);margin-top:14px;width:190px}
 .art2:before{background-position:0 100%}
 .art3:before{background-position:100% 100%}
 .art4:before{background:url(../christmas/cover.webp) center/cover}
+.art5:before{background:url(../sonic-islands/cover.webp) center/cover}
 #hero .art{position:absolute;inset:0 auto 0 0;width:66%;z-index:-1;mask-image:linear-gradient(to right,black 56%,transparent 100%)}
 #hero .art:before{top:50%;transform:translateY(-49%);transition:none}
 #hero .art2:before{top:0;transform:none}
@@ -131,4 +132,12 @@ article a:hover svg{background:var(--lime);color:black}
  #padBar{gap:0;justify-content:space-evenly;font-size:13px;padding-top:7px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
  #padBar>span{flex-direction:column;gap:2px}
  #padBar b{min-width:23px;height:23px;font-size:14px}
+}
+@media(min-width:1250px){
+ #games{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+ .info{padding:14px}
+ h3{font-size:clamp(18px,1.34vw,22px)}
+}
+@media(min-width:760px) and (max-width:1249px){
+ #games{grid-template-columns:repeat(3,minmax(0,1fr))}
 }

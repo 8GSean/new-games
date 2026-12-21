@@ -16,13 +16,14 @@ const games = [
   {name:'עולם הענק האדום', genre:'הרפתקה', url:'./red-giant/index.html'},
   {name:$('#hero h2').textContent, genre:'עולם פתוח', url:$('#play').getAttribute('href')},
   {name:'טיול חופשי באי', genre:'חקירה', url:'./red-giant/index.html?mode=explore'},
-  {name:'חג המולד של הגרינץ׳', genre:'הרפתקת חורף', url:'./christmas/index.html'}
+  {name:'חג המולד של הגרינץ׳', genre:'הרפתקת חורף', url:'./christmas/index.html'},
+  {name:'סוניק • איי הקשת',genre:'עולם פתוח',url:'./sonic-islands/index.html'}
 ];
 const storageKey = 'guy-games.favorites';
 let saved = new Set();
 try { saved = new Set(JSON.parse(localStorage.getItem(storageKey))); } catch {}
 // Keep game IDs stable for saved favorites and artwork.
-const displayOrder = [2,4,1,3,0];
+const displayOrder = [2,5,4,1,3,0];
 const mainGame = displayOrder[0];
 const cards = games.map(({name,genre,url}, i) => {
   const card = document.createElement('article');
