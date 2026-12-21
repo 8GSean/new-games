@@ -73,7 +73,7 @@ function pause(on){
 }
 function restart(){
   gifts.forEach((g,i)=>g.position.set(stops[i][0],0,stops[i][1]));
-  if(indoors)visit(false);
+
   pos.set(0,0,13);goal=vy=yaw=0;pitch=.19;zoom=1;
   grounded=true;hero.rotation.y=0;
   choose(0);transform(2);story();visit(true);pause(false);
@@ -126,7 +126,7 @@ canvas.onpointermove=e=>{
     zoom=clamp(zoom*distance(old)/Math.max(distance(e),1),.7,1.8);
   }else{
     yaw-=(e.clientX-old.clientX)*.007;
-    pitch=clamp(pitch+(e.clientY-old.clientY)*.006,.04,1.18);
+    pitch=clamp(pitch+(e.clientY-old.clientY)*.006,-.5,1.18);
   }
   pointers.set(e.pointerId,e);
 };
@@ -154,7 +154,7 @@ function controls(dt){
     if(press(3))face=2;
     if(press(4)||press(5))choose(character+(press(5)?1:-1));
     yaw-=axis(2)*dt*2.2;
-    pitch=clamp(pitch+axis(3)*dt*1.4,.04,1.18);
+    pitch=clamp(pitch+axis(3)*dt*1.4,-.5,1.18);
   }
   prev=pad?Array.from(pad.buttons,b=>b.pressed):[];
   const held=(a,b)=>Number(keys.has(a)||keys.has(b));
@@ -171,7 +171,7 @@ function move(dt,x,y){
   face=Math.max(0,face-dt);
   if(walking){
     const step=speed*dt/Math.max(1,len);
-    pos.x=clamp(pos.x+mx*step,-49,49);pos.z=clamp(pos.z+mz*step,-49,49);
+    walkTown(mx*step,mz*step);
     travel+=dt*10;
   }
   const angle=face>0?yaw:walking?Math.atan2(mx,mz):hero.rotation.y;
@@ -180,22 +180,11 @@ function move(dt,x,y){
   if(mood===1)vy=Math.max(vy,-2.7);
   const before=pos.y;
   pos.y+=vy*dt;
-  let floor=0;
-  if(indoors){
-    pos.x=clamp(pos.x,-11.15,11.15);pos.z=clamp(pos.z,-6.78,7.94);
-    for(const [x,z,w,d,h] of obstructions){
-      const dx=pos.x-x,dz=pos.z-z;
-      if(Math.abs(dx)>=w||Math.abs(dz)>=d)continue;
-      if(before>=h)floor=Math.max(floor,h);
-      else if(w-Math.abs(dx)<d-Math.abs(dz))pos.x=x+(Math.sign(dx)||1)*w;
-      else pos.z=z+(Math.sign(dz)||1)*d;
-    }
-  }else for(const h of houses){
-    const dx=pos.x-h.x,dz=pos.z-h.z;
-    if(Math.abs(dx)>4.3||Math.abs(dz)>4.3)continue;
-    if(before>=7 || (Math.abs(dx)<3.8 && Math.abs(dz)<3.8))floor=7;
-    else if(Math.abs(dx)>Math.abs(dz))pos.x=h.x+Math.sign(dx)*4.31;
-    else pos.z=h.z+(Math.sign(dz)||1)*4.31;
+  locateHouse();
+  const floor=0;
+  if(indoors&&pos.y>currentHouse.height-4){
+    pos.y=currentHouse.height-4;
+    vy=Math.min(vy,0);
   }
   grounded=pos.y<=floor;
   if(grounded){pos.y=floor;vy=0}
@@ -264,16 +253,12 @@ function effects(dt){
 const look=new T.Vector3();
 function view(){
   const d=zoom*(camera.aspect<.8?9.6:7.8)*(riding?1.36:1);
-  const tilt=indoors?clamp(pitch,.14,.86):pitch;
+  const tilt=indoors?clamp(pitch,.14,.86):Math.max(0,pitch);
   look.copy(pos);look.y+=1.89;
   camera.position.set(pos.x+Math.sin(yaw)*Math.cos(tilt)*d,look.y+Math.sin(tilt)*d,pos.z+Math.cos(yaw)*Math.cos(tilt)*d);
-  if(indoors){
-    walls[0].visible=camera.position.z>-8.6;
-    walls[1].visible=camera.position.x>-11.6;
-    walls[2].visible=camera.position.z<8.6;
-    walls[3].visible=camera.position.x<11.6;
-  }
+  revealInterior();
   focusPoint.copy(look);
+  if(!indoors&&pitch<0)look.y-=pitch*d;
   camera.lookAt(look);sky.position.copy(camera.position);
   scene.fog.density=indoors?0:.009;
 }
@@ -287,7 +272,7 @@ function frame(now){
     if(riding)rideFrame(dt);
     else{
       move(dt,x,y);
-      if(indoors)interior();
+      if(indoors)exploreRoom(dt);
       else {quest(dt);townLife(dt)}
     }
     animateFriends();effects(dt);view();renderer.render(scene,camera);

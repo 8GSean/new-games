@@ -59,7 +59,7 @@ const stars=[];
 for(let i=0;i<2100;i++)stars.push(rand()*600-300,rand()*260,rand()*600-300);
 sky.add(new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(stars,3)),new T.PointsMaterial({size:1.6,sizeAttenuation:false,fog:false})));
 const town=group(scene), snow=0x9ab5e4, bulbs=['#ff435e','#ffde52','#53ffe7','#ff91ea'];
-box(town,0x627bb7,0,-.25,0,480,.5,480);
+box(town,0x627bb7,0,-.31,0,480,.5,480);
 function pine(x,z,h,festive=false){
   const t=group(town,x,0,z);t.scale.setScalar(h);
   box(t,0x67394e,0,.12,0,.09,.24,.09);
@@ -76,37 +76,13 @@ function pine(x,z,h,festive=false){
 }
 pine(0,0,15,true);
 const houses=[];
-function house(x,z,side,color){
-  const g=group(town,x,0,z);g.rotation.y=side*PI;
-  houses.push({x,z});
-  box(g,color,0,2.5,0,7,5,6);
-  box(g,0x753849,2,6,-1,1,3,1);
-  box(g,snow,2,7.55,-1,1.2,.25,1.2);
-  for(const s of [-1,1]){
-    box(g,snow,s*1.98,5.8,0,4.9,.52,7.8).rotation.z=-s*.51;
-    box(g,0x512540,s*1.98,5.48,0,4.9,.36,7.7).rotation.z=-s*.51;
-    box(g,0xffe0ab,s*3.45,2.4,0,.22,4.8,6.1);
-    for(let k=0;k<7;k++)ball(g,bulbs[k%4],s*(.25+k*.59),6.28-k*.33,3.87,.117);
-    for(let j=0;j<2;j++){
-      const win=group(g,j?s*3.54:s*2.1,2.35,j?0:3.05);win.rotation.y=j?s*PI/2:0;
-      box(win,0x592540,0,0,0,1.8,2,.16);
-      for(const u of [-1,1])for(const v of [-1,1])box(win,'#ffce69',u*.39,v*.43,.1,.68,.76,.1);
-      box(win,snow,0,-1,.1,2,.22,.42);
-    }
-  }
-  box(g,0x233456,0,1.42,3.08,1.75,2.84,.22);
-  ball(g,'#ffd65a',.55,1.3,3.25,.12);
-  mesh(g,new T.TorusGeometry(.52,.14,8,24),0x158357,0,2,3.24,1,1,1);
-  ball(g,0xdd243e,0,1.55,3.41,.18);
-}
 const colors=[0xbc324d,0x168e91,0x8451a4,0xdd6942];
-for(let i=-3;i<=3;i++)for(const s of [-1,1]){
-  house(i*12,s*26,s>0?1:0,colors[(i+4+(s>0?1:0))%4]);
-  pine(i*12+6,s*24,6+rand()*5);
-  if(Math.abs(i)<=1)house(s*35,i*12,-s*.5,colors[i+1]);
+for(const s of [-1,1]){
+  for(const x of [10,29,39])pine(s*x,23,8);
+  for(const z of [-22,-6,7,21])pine(34*s,z,7+rand()*4);
 }
 for(let i=0;i<110;i++){
-  const a=rand()*2*PI,r=53+rand()*49;
+  const a=rand()*2*PI,r=75+rand()*35;
   pine(r*Math.sin(a),r*Math.cos(a),5+rand()*17);
   if(i<42){
     const x=141*Math.sin(a),z=141*Math.cos(a),h=27+rand()*57;
@@ -137,15 +113,9 @@ function gift(p,x,z,c){
 }
 for(let i=0;i<14;i++)gift(town,4.9*Math.sin(i*2.1),4.9*Math.cos(i*2.1),colors[i%4]);
 // Batch static scenery so the town costs a handful of draw calls.
-for(const h of houses)ball(town,0x516799,h.x,.013,h.z,6,.011,5);
-for(const s of [-1,1]){
-  for(let i=0;i<75;i++){
-    let a=i*.24,r=6+rand()*14;
-    ball(town,0x94a9ce,Math.sin(a)*r,.025,Math.cos(a)*r,rand()*.36+.04,.015,.14);
-  }
-  for(let j=-3;j<=3;j++){
-    for(let k=0;k<3;k++)ball(town,0x92b3de,j*12+4+k,.05,s*21,1.35,.46+rand()*.65,1.28);
-  }
+for(let i=0;i<160;i++){
+  const a=rand()*2*PI,r=6+rand()*14;
+  ball(town,0x94a9ce,Math.sin(a)*r,.025,Math.cos(a)*r,rand()*.36+.04,.015,.14);
 }
 ball(town,0x5977a7,0,.01,0,6,.02,6);
 town.updateMatrixWorld(true);

@@ -143,8 +143,3 @@ function animateFriends(){
 }
 roster.slice(1).forEach((m,i)=>m.position.x=(i-1)*2.68);
 $('swap').onclick=()=>choose(character+1);
-
-transform(2,true);
-story();
-visit(true);
-requestAnimationFrame(frame);

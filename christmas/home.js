@@ -8,9 +8,12 @@ for(let i=0;i<4;i++){
   const w=group(lodge);walls.push(w);
   w.rotation.y=i*PI/2;
   const length=i%2?18:24, z=i%2?-12:-9;
-  box(w,0x7b422e,0,4,z,length,.1+8,.28);
-  for(let j=-length/2;j<=length/2;j+=3)box(w,wood,j,4,z+.2,.25,8,.25);
-  for(const y of [.35,6.65,7.65])box(w,trim,0,y,z+.2,length,.32,.35);
+  if(i===2){
+    for(const side of [-1,1])box(w,0x7b422e,side*7.25,4,z,9.5,8,.28);
+    box(w,0x7b422e,0,6.7,z,5,2.6,.28);
+  }else box(w,0x7b422e,0,4,z,length,8,.28);
+  for(let j=-length/2;j<=length/2;j+=3)if(i!==2||j!==0)box(w,wood,j,4,z+.2,.25,8,.25);
+  for(const y of [6.65,7.65])box(w,trim,0,y,z+.2,length,.32,.35);
   for(let j=-length/2;j<=length/2;j++){
     ball(w,bulbs[(j+12)%4],j,6.9+.32*Math.cos(j),z+.5,.104);
   }
@@ -26,11 +29,9 @@ for(let i=0;i<4;i++){
   }
 }
 const exitWall=walls[2];
-box(exitWall,0x204441,0,2.45,-8.65,3.6,4.9,.25);
-for(const s of [-1,1])box(exitWall,trim,s*1.85,2.55,-8.5,.25,5.1,.5);
-box(exitWall,trim,0,5,-8.5,4,.25,.5);
-star(exitWall,0,3.4,-8.46,.79);
-ball(exitWall,'#ffdf77',-1.25,2,-8.35,.15);
+for(const side of [-1,1])box(exitWall,trim,side*2.58,2.7,-8.65,.24,5.4,.48);
+box(exitWall,trim,0,5.45,-8.65,5.5,.25,.5);
+star(exitWall,0,6.13,-8.46,.54);
 for(let i=0;i<24;i++)box(furniture,i%2?0xa95f37:0x99542d,i-11.5,-.11,0,.985,.2,18);
 for(let i=0;i<30;i++)box(furniture,[0x215482,0x356d99,0x6b9bb3,0x37648a,0x215482][i%5],i*.4-6.8,.013,-1.2,.4,.026,9.5);
 for(const s of [-1,1])box(furniture,0xf4bd74,-1,.03,-1.2+s*4.54,12,.03,.1);
@@ -149,19 +150,6 @@ batchStatic(furniture);
 walls.forEach(w=>batchStatic(w,flames));
 
 const festival=group(scene),plaza=group(festival);
-// The lodge has a crooked green tower and a gold star over its door.
-const entrance=group(plaza,0,0,-26);
-for(const s of [-1,1]){
-  disc(entrance,0x217668,s*3,4,0,1.65,8);
-  tip(entrance,0x185141,s*3,10,0,2.2,5);
-  tip(entrance,snow,s*3,11.2,0,1.36,3);
-  ball(entrance,'#ffcf54',s*3,12.75,0,.27);
-  for(let i=0;i<6;i++)ball(entrance,bulbs[i%4],s*2.18,i*.8+.5,3.5,.16);
-}
-box(entrance,0x0e594a,0,2.55,3.39,3.7,5.1,.4);
-star(entrance,0,3.48,3.67,.86);
-ball(entrance,'#ffd45f',1.22,1.98,3.69,.16);
-for(let i=0;i<5;i++)box(entrance,i%2?0xd74242:0xffdf8a,0,.04,4.5+i,3.8,.08,1);
 const wheel=group(festival,19,10,-18),cabs=[];
 for(const r of [7.25,7.8,1.3])mesh(wheel,new T.TorusGeometry(r,.135,8,64),r===7.8?'#ffdf76':0xd92847,0,0,0,1,1,1);
 for(let i=0;i<12;i++){
@@ -210,26 +198,18 @@ batchStatic(plaza);
 const outside=group(scene);
 for(const list of batches.values())outside.add(list.batch);
 outside.add(sky,snowfall,finale,festival,...gifts);
-const townReturn=new T.Vector3();
 let indoors=false,activity='',lastKey=-1,turn=0;
-function visit(home,door=false){
-  riding=false;
-  basket.visible=false;cabs[6].visible=true;
+// Only the explicit shortcut changes location. Doorways are ordinary floor.
+function visit(home){
+  riding=false;basket.visible=false;cabs[6].visible=true;
   $('jump').textContent='קפיצה';
   if(lastKey>=0)keysPath[lastKey].scale.y=.15;
-  if(home){
-    townReturn.copy(pos);
-    if(pos.y>7)townReturn.y=0;
-    if(door)townReturn.set(0,0,-16);
-    pos.set(-1.55,0,4.35);
-  }else pos.copy(townReturn);
-  indoors=home;outside.visible=!home;lodge.visible=home;
+  if(home)pos.set(-1.55,0,-27.65);
+  else pos.set(0,0,10);
   vy=burst=0;grounded=true;face=1;activity='';lastKey=-1;
-  yaw=0;pitch=home?.32:.19;zoom=1;hero.rotation.y=0;
-  scene.background=home?new T.Color(0x311826):null;
-  shade.material=home?indoorShadow:outdoorShadow;
-  $('home').textContent=home?'❄ לכפר':'⌂ הביתה';
-  if(!home)story();
+  yaw=home?0:PI;pitch=home?.32:-.09;zoom=1;hero.rotation.y=yaw;
+  locateHouse();
+  story();
 }
 // Step onto the striped platform and use Jump to ride one revolution.
 const wheelSpeed=.34;
@@ -279,17 +259,17 @@ function rideFrame(dt){
 }
 const outdoorShadow=shade.material,indoorShadow=new T.MeshBasicMaterial({color:0x26304a,transparent:true,opacity:.42});
 function switchPlace(){
-  visit(!indoors);chime(indoors?[392,523,659]:[659,523,392]);
+  visit(currentHouse!==grinchHome);chime(indoors?[392,523,659]:[659,523,392]);
 }
 function interior(){
-  const near=(x,z,r)=>Math.hypot(pos.x-x,pos.z-z)<r;
-  if(near(0,8.3,1.95)){switchPlace();return}
-  muzzle.rotation.y=clamp(Math.atan2(pos.x-.65,pos.z+2),-1.1,1.1);
+  const localZ=pos.z-lodge.position.z;
+  const near=(x,z,r)=>Math.hypot(pos.x-x,localZ-z)<r;
+  muzzle.rotation.y=clamp(Math.atan2(pos.x-.65,localZ+2),-1.1,1.1);
   wag.rotation.y=Math.sin(clock*12)*.86;
   dogStar.position.y=2.52+Math.sin(clock*5)*.11;
   glow.intensity=1.6+.3*Math.sin(clock*14);
   flames.forEach((m,i)=>m.scale.y=1.9+.56*Math.sin(clock*9+i));
-  const next=near(.65,-2,2.5)?'מקס שמח לראות אתכם!':near(-2,-2,3.5)?'שחמט עם מקס':near(6.6,-5.8,3.5)?'מתחממים ליד האח':near(-8,3,3)?'שוקו חם ועוגיות':near(9,3,3.9)?'חלומות מתוקים':near(-5,-7,3)?'סיפורים לפני השינה':'';
+  const next=near(.65,-2,2.5)?'מקס שמח לראות אתכם!':near(-2,-2,3.5)?'שחמט עם מקס':near(6.6,-5.8,3.5)?'מתחממים ליד האח':near(-5.5,5.94,2)?'רכבת קטנה מסתובבת בבית!':near(-8,3,3)?'שוקו חם ועוגיות':near(9,3,3.9)?'חלומות מתוקים':near(-5,-7,3)?'סיפורים לפני השינה':'';
   if(next&&next!==activity){
     if(next==='שחמט עם מקס'){
       turn=(turn+1)%4;
@@ -301,7 +281,7 @@ function interior(){
   activity=next;
   dog.position.y=1.18+(next.startsWith('מקס')?Math.abs(Math.sin(clock*6))*.43:0);
   $('task').textContent='הבית של הגרינץ׳';
-  $('guide').textContent=next||'גלו את הבית • דלת הכוכב מובילה לכפר';
+  $('guide').textContent=next||'גלו את הבית • הפתח מתחת לכוכב מוביל לכפר';
   $('arrow').hidden=true;
 }
 function townLife(frameSeconds){
@@ -312,13 +292,17 @@ function townLife(frameSeconds){
     $('jump').textContent='לעלות';
   }else{
     $('task').textContent=messages[goal];
+    for(const house of houses){
+      const [x,z]=house.local(pos.x,pos.z);
+      if(Math.abs(x)<3.45&&z>house.depth&&z<house.depth+4.6){
+        $('task').textContent=house.name+' • הכניסה פתוחה';
+        break;
+      }
+    }
     $('jump').textContent='קפיצה';
   }
   wheel.rotation.z+=wheelSpeed*frameSeconds;
   for(const cab of cabs)cab.rotation.z=-wheel.rotation.z;
-  if(Math.abs(pos.x)<1.95&&Math.abs(pos.z+21)<1.4&&pos.y<2){
-    visit(true,true);chime([392,523,659]);return;
-  }
   const key=keysPath.findIndex(m=>Math.abs(m.position.x-pos.x)<1&&Math.abs(pos.z-17)<1.7&&pos.y<.5);
   if(key!==lastKey){
     if(lastKey>=0)keysPath[lastKey].scale.y=.15;
