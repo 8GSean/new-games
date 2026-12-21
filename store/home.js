@@ -21,29 +21,35 @@ const games = [
 const storageKey = 'guy-games.favorites';
 let saved = new Set();
 try { saved = new Set(JSON.parse(localStorage.getItem(storageKey))); } catch {}
-let selected = 0;
+// Keep game IDs stable for saved favorites and artwork.
+const displayOrder = [2,1,3,0];
+let slide = 0;
+let selected = displayOrder[slide];
 const cards = games.map(({name,genre,url}, i) => {
   const card = document.createElement('article');
   card.innerHTML = `<a href="${url}"><div class="art art${i}"></div>
     <div class="info"><div><h3>${name}</h3>${genre}</div>${icon('play')}</div></a>
     <button class="save">${icon('heart')}</button>`;
   card.querySelector('button').onclick = () => toggle(i);
-  const dot = document.createElement('button');
-  dot.setAttribute('aria-label',name);
-  dot.onclick = () => feature(i);
-  $('#dots').append(dot);
   return card;
 });
-for (const i of [2,1,3,0]) $('#games').append(cards[i]);
+displayOrder.forEach((id,position) => {
+  $('#games').append(cards[id]);
+  const dot = document.createElement('button');
+  dot.setAttribute('aria-label',games[id].name);
+  dot.onclick = () => feature(position);
+  $('#dots').append(dot);
+});
 
 function feature(i) {
-  selected = (i + games.length) % games.length;
+  slide = (i + displayOrder.length) % displayOrder.length;
+  selected = displayOrder[slide];
   const game = games[selected];
   $('#hero .art').className = 'art art' + selected;
   $('#hero h2').textContent = game.name;
   $('#hero p').textContent = game.description;
   $('#play').href = game.url;
-  [...$('#dots').children].forEach((dot,j) => dot.setAttribute('aria-current',j === selected));
+  [...$('#dots').children].forEach((dot,j) => dot.setAttribute('aria-current',j === slide));
   mark($('#hero .save'),selected);
 }
 function mark(button,i) {
@@ -75,8 +81,8 @@ function render(filtered) {
 $('#home').onclick = () => render(false);
 $('#favorites').onclick = () => render(true);
 $('#hero .save').onclick = () => toggle(selected);
-$('#next').onclick = () => feature(selected+1);
-$('#prev').onclick = () => feature(selected-1);
+$('#next').onclick = () => feature(slide+1);
+$('#prev').onclick = () => feature(slide-1);
 $('#random').onclick = () => {
   const choices = cards.filter(c => !c.hidden);
   choices[Math.floor(Math.random()*choices.length)].querySelector('a').click();

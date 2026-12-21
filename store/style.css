@@ -34,7 +34,8 @@ input{display:block;accent-color:var(--lime);margin-top:14px;width:190px}
 .art2:before{background-position:0 100%}
 .art3:before{background-position:100% 100%}
 #hero .art{position:absolute;inset:0 auto 0 0;width:66%;z-index:-1;mask-image:linear-gradient(to right,black 56%,transparent 100%)}
-#hero .art:before{top:50%;transform:translateY(-49%)}
+#hero .art:before{top:50%;transform:translateY(-49%);transition:none}
+#hero .art2:before{top:0;transform:none}
 #hero .art:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 68%,#071120a8)}
 .copy{width:46%;min-height:clamp(365px,31vw,490px);display:flex;flex-direction:column;justify-content:center;padding:34px 4.5% 34px 0}
 strong{color:var(--lime);font-size:18px;gap:7px}
