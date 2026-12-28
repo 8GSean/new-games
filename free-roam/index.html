@@ -278,6 +278,7 @@
   <p id="exploreIntro" class="hidden">רוצו לתוך טירת הקוביות או צפו בכוכבים ובמגדלים מהמצפה.</p>
   <div class="row"><button class="btn focusable" id="bStart">התחל לשחק</button></div>
   <div class="row hidden" id="dawnTrips">
+    <button class="btn blue" id="flightTrip">טיסה עם גוקו</button>
     <button class="btn green" id="monsterTrip">גודזילה</button>
     <button class="btn blue" id="giantTrip">טירת הענקים</button>
     <button class="btn blue" id="reefTrip">רחוב האננס</button>
@@ -1288,6 +1289,214 @@ function buildGodzilla(){
   return {root,body,head,arms,legs,reveal:1,motion:'heavy',h:4.52,r:1.02,titanMotion:motion};
 }
 
+// The blue suit, sash and swept-back hair are modeled as separate pieces
+// so that the same rig can be posed for the portrait, hover and dash.
+let blueParts;
+function blueGeometry(){
+  const spike=new THREE.ConeGeometry(.5,1,7,4);
+  const pos=spike.attributes.position,colors=[];
+  for(let i=0;i<pos.count;i++){
+    const t=pos.getY(i)+.5;
+    pos.setZ(i,pos.getZ(i)*(1+.45*Math.sin(t*PI))-.26*t*t);
+    pos.setX(i,pos.getX(i)*(1+.38*Math.sin(t*PI)));
+    const color=new THREE.Color('#0075bb').lerp(new THREE.Color('#78fcff'),Math.min(1,1.65*t));
+    if(t>.72)color.lerp(new THREE.Color('#ffffff'),(t-.72)*3.4);
+    colors.push(color.r,color.g,color.b);
+  }
+  spike.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));spike.computeVertexNormals();
+  const crest=canvasTex(128,128,g=>{
+    g.fillStyle='#192443';g.fillRect(0,0,128,128);
+    g.fillStyle='#fff9da';g.beginPath();g.arc(64,64,56,0,2*PI);g.fill();
+    g.fillStyle='#192443';g.font='bold 80px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('悟',64,67);
+  });
+  return {spike,hair:new THREE.MeshPhongMaterial({vertexColors:true,emissive:0x064d72,shininess:65}),
+    emblem:new THREE.MeshBasicMaterial({map:crest}),badge:new THREE.CircleGeometry(1,24)};
+}
+function buildBlue(){
+  const {spike,hair,emblem,badge}=blueParts ||= blueGeometry();
+  const skin=mat('#ffc18a'),navy=mat('#142f79'),orange=mat('#ff7414'),gold=mat('#ffb839'),blue=mat('#2155c8');
+  const iris=mat('#00acce',false,{emissive:0x00578a});
+  const root=new THREE.Group(),arms=[],legs=[];
+  const joint=(p,x,y,z)=>{const g=new THREE.Group();g.position.set(x,y,z);p.add(g);return g;};
+  const body=joint(root,0,0,0),hip=joint(body,0,1.49,0),head=joint(hip,0,.99,.01);
+  const oval=(p,m,...a)=>mesh(GEO.sph,m,p,...a);
+  const block=(p,m,...a)=>mesh(armorPlate,m,p,...a);
+  oval(hip,orange,0,.16,0,1.08,.97,.61);
+  block(hip,navy,0,.46,.05,.8,.45,.57);
+  oval(hip,skin,0,.64,.05,.42,.36,.43);
+  block(hip,blue,0,-.18,0,.81,.21,.61);
+  block(hip,navy,0,-.16,.315,.22,.18,.13);
+  const sash=joint(hip,-.12,-.16,.2);
+  block(sash,blue,-.36,-.13,-.19,.14,.74,.08).rotation.z=-.96;
+  oval(head,skin,0,.01,0,.91,.94,.8);
+  block(head,skin,0,-.13,.17,.6,.47,.42);
+  oval(head,hair,0,.22,-.08,1.01,.78,.95);
+  for(const s of [-1,1]){
+    block(hip,orange,s*.29,.39,.319,.195,.65,.12).rotation.z=-s*.48;
+    oval(head,skin,s*.446,-.045,-.005,.17,.29,.16);
+    block(head,mat('#ffffff'),s*.167,-.038,.388,.236,.123,.046).rotation.z=s*.17;
+    oval(head,iris,s*.132,-.035,.419,.074,.108,.039);
+    block(head,mat('#006292'),s*.179,.048,.422,.302,.055,.041).rotation.z=s*.36;
+    for(let j=0;j<4;j++){
+      const tuft=mesh(spike,hair,head,s*(.56-.088*j),.31+.149*j,-.12+j*.037,.36+.043*j,.86+.072*j,.45);
+      tuft.rotation.z=-s*(1.13-j*.274);tuft.rotation.x=-.33;
+      mesh(spike,hair,head,s*.38,.28+j*.105,-.395,.39,.72,.38).rotation.set(-1.28+j*.21,0,-s*.8);
+    }
+    const arm=joint(hip,s*.56,.42,0);arms.push(arm);
+    oval(arm,navy,0,.03,0,.46,.44,.48);
+    oval(arm,skin,s*.057,-.21,0,.38,.54,.405);
+    oval(arm,skin,s*.061,-.52,.072,.32,.48,.35);
+    mesh(GEO.cyl,blue,arm,s*.06,-.68,.115,.336,.195,.337);
+    block(arm,skin,s*.063,-.87,.14,.306,.29,.31);
+    oval(arm,skin,-s*.084,-.845,.235,.132,.19,.182);
+    const leg=joint(hip,s*.229,-.275,0);legs.push(leg);
+    oval(leg,orange,0,-.27,0,.55,.84,.61);
+    oval(leg,orange,0,-.59,0,.46,.39,.52);
+    mesh(GEO.cyl,navy,leg,0,-.88,0,.365,.55,.371);
+    for(const y of [-.69,-1.056])mesh(GEO.cyl,gold,leg,0,y,0,.393,.047,.401);
+    block(leg,navy,0,-1.093,.085,.397,.207,.57);
+    block(leg,mat('#c73a25'),0,-1.19,.085,.404,.065,.58);
+  }
+  mesh(spike,hair,head,0,.74,-.16,.46,1.12,.55).rotation.x=-.31;
+  mesh(spike,hair,head,-.09,.25,.398,.278,.54,.18).rotation.z=2.79;
+  block(head,mat('#733832'),0,-.231,.41,.177,.026,.029);
+  mesh(badge,emblem,hip,.305,.337,.401,.143,.143,1);
+  mesh(badge,emblem,hip,0,.262,-.319,.253,.253,1).rotation.y=PI;
+  const glow=pickupGlow(hip,'#29baff',.18,3.85);glow.position.z=-.19;
+  function motion(pose,t,cheer,ease){
+    const rush=flight.speed*pose.flight;
+    hip.rotation.x=1.34*rush;head.rotation.x=-1.02*rush;
+    hip.rotation.z+=(-move.x*.35*rush-hip.rotation.z)*ease;
+    body.rotation.x*=1-pose.flight;
+    body.position.y+=pose.flight*.115*Math.sin(t*3);
+    sash.rotation.x=1.15+.25*Math.sin(t*14);
+    arms.forEach((arm,i)=>{
+      arm.rotation.x=THREE.MathUtils.lerp(arm.rotation.x,i?-3.08:.18,rush);
+      arm.rotation.z=(i?1:-1)*(.16+.3*pose.flight-.38*rush);
+      legs[i].rotation.x=THREE.MathUtils.lerp(legs[i].rotation.x,(i?.14:-.17)+.05*Math.sin(t*8+i),pose.flight);
+    });
+    glow.scale.setScalar(3.75+1.65*flight.boost+.34*Math.sin(10*t));
+  }
+  return {root,body,head,arms,legs,h:3.65,r:.52,motion:'agile',titanMotion:motion,reveal:1};
+}
+// Sky rings are a repeatable reward for exploring. Turning or missing a
+// gate lays out another path ahead without losing any collected rings.
+const flight={speed:0,boost:0,surge:0,rings:0,course:null,down:false};
+function clearFlight(){
+  flight.speed=flight.boost=flight.surge=0;flight.down=false;
+  flight.course?.hide();
+}
+function flightHUD(){
+  $('charName').textContent=P.c.name;
+  $('charPow').textContent='טבעות '+flight.rings+'  •  '+(flight.surge>0?'טורבו זהב!':'עוד '+(7-flight.rings%7)+' לטורבו');
+}
+function makeSkyCourse(){
+  const root=new THREE.Group();scene.add(root);
+  const ringShape=new THREE.TorusGeometry(5.6,.19,8,48);
+  const ringEdge=new THREE.TorusGeometry(6.07,.065,6,48);
+  const hot=new THREE.MeshBasicMaterial({color:'#ffb722'});
+  const cool=new THREE.MeshBasicMaterial({color:'#5dfaff'});
+  const white=new THREE.MeshBasicMaterial({color:'#fffad2'});
+  const gates=Array.from({length:4},()=>{
+    const g=new THREE.Group();root.add(g);
+    const hoop=new THREE.Mesh(ringShape,hot);g.add(hoop);
+    g.add(new THREE.Mesh(ringEdge,white));
+    for(let i=0;i<4;i++){
+      const star=new THREE.Mesh(new THREE.OctahedronGeometry(.57),white);
+      star.position.set(5.6*Math.cos(i*PI/2),5.6*Math.sin(i*PI/2),0);g.add(star);
+    }
+    return {g,hoop};
+  });
+  const aura=new THREE.Mesh(new THREE.TorusGeometry(1,.035,6,44),
+    new THREE.MeshBasicMaterial({color:'#ffeb85',transparent:true,depthWrite:false}));
+  root.add(aura);
+  const trails=new THREE.InstancedMesh(GEO.box,new THREE.MeshBasicMaterial({transparent:true,opacity:.78,depthWrite:false}),36);
+  trails.frustumCulled=false;root.add(trails);
+  const history=Array.from({length:13},()=>new THREE.Vector3());
+  const point=new THREE.Vector3(),temp=new THREE.Vector3(),pose=new THREE.Object3D();
+  const dir=new THREE.Vector3(),prev=new THREE.Vector3();
+  root.visible=false;
+  let flash=0,ready=false,gold=false;
+  function hide(){root.visible=ready=false;flash=0;}
+  function update(dt,speed){
+    const launched=P.pos.y>=55;
+    const forward=speed>4?Math.atan2(-P.vel.x,-P.vel.z):camYaw;
+    const dx=-Math.sin(forward),dz=-Math.cos(forward);
+    point.copy(P.pos);point.y+=1.5;
+    if(!root.visible){
+      prev.copy(point);for(const p of history)p.copy(point);
+      root.visible=true;
+    }
+    if(!launched)ready=false;
+    const first=gates[0].g.position;
+    if(launched && (!ready || dx*dir.x+dz*dir.z<.78 || first.distanceTo(point)>71)){
+      prev.copy(point);dir.set(dx,0,dz);
+      gates.forEach(({g},i)=>{
+        g.position.copy(point).addScaledVector(dir,29+i*36);
+        g.rotation.y=forward;
+      });
+      ready=true;
+    }
+    if(ready){
+      // Sample the exact crossing even if one frame spans the entire hoop.
+      const before=temp.subVectors(prev,first).dot(dir);
+      const after=temp.subVectors(point,first).dot(dir);
+      if(before<0 && after>=0){
+        const hit=temp.lerpVectors(prev,point,-before/(after-before)).distanceTo(first)<5.6;
+        const gate=gates.shift();
+        if(hit){
+          flight.rings++;flash=.45;
+          const bonus=flight.rings%7===0;
+          if(bonus){flight.surge=3.4;fanfare();toast('שבע טבעות! טורבו זהב!',1.7);}
+          sfx([523,587,659,698,784,880,988][(flight.rings-1)%7],.24,'sine',.055,100);
+          flightHUD();
+        }
+        gate.g.position.copy(gates[2].g.position).addScaledVector(dir,36);
+        if(!hit)ready=false;
+        gates.push(gate);
+      }
+    }
+    prev.copy(point);
+    gates.forEach(({g,hoop},i)=>{
+      g.visible=ready;
+      hoop.material=(flight.rings+i+1)%7===0?hot:cool;
+      g.rotation.z=time*.76+i*.41;
+    });
+    const charged=flight.surge>0;
+    if(charged!==gold){gold=charged;flightHUD();}
+    flash=Math.max(0,flash-dt);
+    aura.visible=flash>0 && !reducedMotion.matches;
+    if(aura.visible){
+      aura.position.copy(point);aura.rotation.y=camYaw;
+      aura.scale.setScalar(1.6+(.45-flash)*16);aura.material.opacity=flash*2;
+    }
+    // Keep the exhaust to either side of the player in the chase view.
+    for(let i=12;i>0;i--)history[i].copy(history[i-1]);
+    history[0].copy(point);
+    trails.visible=speed>15&&P.flying&&!reducedMotion.matches;
+    if(!trails.visible)return;
+    let k=0;
+    for(let i=0;i<12;i++){
+      const a=history[i],b=history[i+1],span=a.distanceTo(b);
+      if(span<.01)continue;
+      for(const side of [-1,0,1]){
+        const spread=side*(.39+i*.18);
+        pose.position.lerpVectors(a,b,.5);
+        pose.position.x+=Math.cos(camYaw)*spread;
+        pose.position.z-=Math.sin(camYaw)*spread;
+        pose.position.y-=.38+i*.16;
+        pose.lookAt(temp.copy(pose.position).add(b).sub(a));
+        const width=(1-i/12)*(side?.095:.15);
+        pose.scale.set(width,width,span+.15);pose.updateMatrix();
+        trails.setMatrixAt(k,pose.matrix);
+        trails.setColorAt(k++,side?(charged?hot:cool).color:white.color);
+      }
+    }
+    trails.count=k;trails.instanceMatrix.needsUpdate=true;if(trails.instanceColor)trails.instanceColor.needsUpdate=true;
+  }
+  return {hide,update};
+}
+
 const CHARS = [
   { id: 'sponge', name: 'בובספוג', speed: 9, jump: 13, dbl: true, float: true, growX: true, pow: '🫧 ריחוף וסופר מגה בובספוג', build: buildSponge },
   { id: 'krabs', name: 'מר קראב', speed: 8.5, jump: 12.5, magnet: 3.2, growX: true, pow: '🧲 מושך מטבעות מרחוק', build: buildKrabs },
@@ -1311,6 +1520,7 @@ if (freeExplore) CHARS.push(
     pow:'מגה ונום פי 60 • קפיצה כפולה', build:buildVenom },
   { id:'sonic',name:'סוניק',speed:25,jump:15,dbl:true,pow:'⚡ סופר סוניק והיפר סוניק',build:buildSonic },
   { id:'godzilla',name:'גודזילה',speed:9,jump:14,strong:true,resize:true,pow:'גדילה עד פי 300 ושאגה',build:buildGodzilla },
+  { id:'goku',name:'גוקו סופר סאיין בלו',speed:15,jump:15,fly:true,strong:true,pow:'טיסת טורבו ואיסוף טבעות',build:buildBlue },
 );
 const TONY_SUIT = iron({ motion: 'agile', legs: '#b3121b', feet: '#d4a017', hips: '#d4a017', torso: '#b3121b', arms: '#b3121b', hands: '#d4a017', headColor: '#b3121b', gold: '#d4a017' });
 
@@ -4521,6 +4731,7 @@ const firstCharacter = CHARS.findIndex(c => c.id === 'krabs');
 const P = { ci: firstCharacter, c: CHARS[firstCharacter], m: null, pos: new THREE.Vector3(0, 0, 30), vel: new THREE.Vector3(), prevY: 0, yaw: PI, r: 0.5, h: 2.4,
   onGround: true, wasGround: true, jumps: 1, celebrate: 0, fuel: 100, armor: 0, assembly: null, flying: false, atkT: 0, safe: new THREE.Vector3(0, 0, 30) };
 function setCharacter(i, keepPos) {
+  clearFlight();
   clearAssembly();
   clearWebZip();
   const old = P.m; if (old) scene.remove(old.root);
@@ -4879,6 +5090,13 @@ function refreshGrowButton() {
 const transformAction = () => P.c.suit ? ARMOR_ACTIONS[P.armor] : P.c.shift === 'greenHulk' ? 'להפוך להאלק' : 'לחזור לברוס';
 
 function refreshPlayerArmor() {
+  $('tJump').textContent=P.c.id==='goku'?'לעלות':'קפיצה';
+  if(P.c.id==='goku'){
+    flightHUD();refreshGrowButton();
+    const b=$('bArmor');b.disabled=false;b.classList.remove('hidden');b.textContent='לרדת';
+    $('tAct').textContent='טורבו';
+    return;
+  }
   const tony = P.c.suit;
   if(P.c.id==='sonic'){
     const form=SONIC_FORMS[racer.level], next=SONIC_FORMS[(racer.level+1)%3];
@@ -5106,8 +5324,8 @@ function readInput() {
   if (gp) {
     mx += gp.lx + (gp.right ? 1 : 0) - (gp.left ? 1 : 0); my += -gp.ly + (gp.up ? 1 : 0) - (gp.down ? 1 : 0);
     held.jump = held.jump || gp.a;
-    // B grows the Hulkbuster; for everyone else it is an action button like X.
-    if (growsWithG()) held.grow = held.grow || gp.bb; else held.act = held.act || gp.bb;
+    // B controls growth or descent, otherwise it doubles as X.
+    if (growsWithG() || P.c.id==="goku") held.grow = held.grow || gp.bb; else held.act = held.act || gp.bb;
     held.act = held.act || gp.x;
     held.next = held.next || gp.rb || (gp.rt && !isHulkbuster()); held.prev = gp.lb || gp.lt;
     camInput -= gp.rx * 1.6; camPitchInput = gp.ry;
@@ -5498,7 +5716,7 @@ function updateCosmic(dt) {
   const ready=!!P.m.emitters?.length && !P.growAnim && !P.assembly;
   if(ready!==cosmic.ready){
     cosmic.ready=ready;
-    if(P.c.id!=='sonic')$('tAct').textContent=ready?'לייזר':'פעולה';
+    if(P.c.id!=='sonic' && P.c.id!=='goku')$('tAct').textContent=ready?'לייזר':'פעולה';
     $('tAct').classList.toggle('charged',ready);
   }
   if(ready && pressed('act') && cosmic.time>=3.6){
@@ -5598,6 +5816,13 @@ function updatePlayer(dt) {
   // movement relative to camera
   const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = -fz, rz = fx;
   let mx = rx * move.x + fx * move.y, mz = rz * move.x + fz * move.y;
+  const blue=c.id==='goku';
+  if(blue){
+    flight.surge=Math.max(0,flight.surge-dt);
+    if(pressed('act'))sfx(185,.32,'triangle',.06,720);
+    flight.boost+=((held.act||flight.surge>0?1:0)-flight.boost)*(1-Math.exp(-dt*7));
+    if(held.act && Math.hypot(mx,mz)<.08){mx=fx;mz=fz;}
+  }
   const len = Math.hypot(mx, mz);
   const big = growSize();
   const sonic=c.id==='sonic';
@@ -5607,7 +5832,7 @@ function updatePlayer(dt) {
   }
   const sonicSpeed=cameraRoom?9:12+(SONIC_FORMS[racer.level].speed-12)*racer.charge;
   const inFort=freeExplore && Math.abs(P.pos.x-CITY.fort.x)<690 && Math.abs(P.pos.z)<900;
-  const baseSpeed = sonic?sonicSpeed:(hulk ? 8 : c.speed * (P.armor === 1 ? 1.15 : 1)) * Math.min(2.5 + megaAmount()*4, 1 + (big - 1) * 0.1) * (P.flying && c.flyFast ? 1.4 : 1);
+  const baseSpeed = blue ? (cameraRoom?10:P.onGround?15:56+flight.boost*108+(flight.surge>0?44:0)) : sonic?sonicSpeed:(hulk ? 8 : c.speed * (P.armor === 1 ? 1.15 : 1)) * Math.min(2.5 + megaAmount()*4, 1 + (big - 1) * 0.1) * (P.flying && c.flyFast ? 1.4 : 1);
   // Immediate steering and stopping, even while accelerating to a giant run.
   const strength=freeExplore?THREE.MathUtils.smoothstep(big,6,112):0;
   const locked = harbor.liftTime > 0 || !!P.assembly;
@@ -5621,7 +5846,7 @@ function updatePlayer(dt) {
   if (moving) { P.yaw = lerpAngle(P.yaw, Math.atan2(mx, mz), Math.min(1, dt * 12)); }
   else if(sonic && racer.flash>0) P.yaw=lerpAngle(P.yaw,camYaw,1-Math.exp(-dt*9));
   // gentle auto-camera behind player while walking
-  if (moving && !sonic && !inFort && big<30 && time - lastCamInput > 1.5 && Math.abs(camInput) < 0.01) camYaw = lerpAngle(camYaw, P.yaw + PI, dt * 0.8 * len);
+  if (moving && !sonic && !blue && !inFort && big<30 && time - lastCamInput > 1.5 && Math.abs(camInput) < 0.01) camYaw = lerpAngle(camYaw, P.yaw + PI, dt * 0.8 * len);
   if (!locked && pressed('jump')) {
     if (P.onGround) {
       P.vel.y = (hulk ? 12.5 : c.jump) * Math.min(3.5, 1 + (big - 1) * 0.2);
@@ -5641,9 +5866,15 @@ function updatePlayer(dt) {
   P.vel.y -= 30 * dt;
   if (c.float && held.jump && P.vel.y < -2.5 && !P.onGround) P.vel.y = -2.5;
   if (webZip.target && !locked) propelWebZip(dt);
+  if(blue&&!locked){
+    const down=held.grow||flight.down;
+    const climb=held.jump || (held.act && P.pos.y<70);
+    P.vel.y=down?-38:climb?38:0;
+    P.flying=!P.onGround||(!down&&climb);
+  }
   const incomingY = P.vel.y;
   // Resolve short steps at Hyper speed so even thin walls still block movement.
-  const steps=sonic?Math.max(1,Math.ceil(Math.hypot(P.vel.x,P.vel.z)*dt/0.39)):1;
+  const steps=(sonic||blue)?Math.max(1,Math.ceil(Math.hypot(P.vel.x,P.vel.z,blue?P.vel.y:0)*dt/0.39)):1;
   for(let i=0;i<steps;i++){
     P.prevY=P.pos.y;
     P.pos.addScaledVector(P.vel,dt/steps);
@@ -5725,6 +5956,7 @@ function updatePlayer(dt) {
     const aimHelp=padOn?'לייזר חזה • החזיקו RT וכוונו בסטיק הימני':'לייזר חזה • החזיקו R וכוונו בחיצים';
     hint=aimHelp+(hint?'  |  '+hint:'');
   }
+  if(blue&&!hint&&!touchMode)hint=padOn?'A לעלות • B לרדת • X טורבו':'רווח לעלות • G לרדת • E טורבו';
   setHint(chest.active ? "" : hint);
   // character switching
   if (c.resize && pressed('act')) growHulkbuster(-1);
@@ -5774,6 +6006,7 @@ function updatePlayer(dt) {
   if(!m.emitters?.length || P.growAnim)cosmic.pose=0;
   m.root.position.copy(P.pos);
   m.root.rotation.y = lerpAngle(P.yaw,camYaw+0.58,cosmic.pose);
+  if(P.c.id==='goku')flight.speed+=(Math.min(1,velocity/55)-flight.speed)*(1-Math.exp(-dt*10));
   if(m.reveal){
     if(velocity>.01)m.reveal=Math.max(0,m.reveal-dt*3.4);
     m.root.rotation.y+=m.reveal*2.18;
@@ -5787,8 +6020,9 @@ function updatePlayer(dt) {
   });
   racer.velocity+=((P.c.id==='sonic'?Math.min(95,velocity):0)-racer.velocity)*(1-Math.exp(-dt*7));
   speedRibbon.update(dt,velocity);
+  if(P.c.id==='goku')(flight.course ||= makeSkyCourse()).update(dt,velocity);
   updateWebLine();
-  $('fuelWrap').style.visibility = canFly() ? 'visible' : 'hidden'; $('fuel').style.width = P.fuel + '%';
+  $('fuelWrap').style.visibility = canFly() && P.c.id!=='goku' ? 'visible' : 'hidden'; $('fuel').style.width = P.fuel + '%';
 }
 
 function updateWorld(dt) {
@@ -5892,7 +6126,7 @@ function updateWorld(dt) {
     c.position.x += dt * (c.userData.speed || 1.5);
     // Clouds step aside around a giant hero and the camera, so the view stays clear.
     const clearR = 14 + P.r * 3;
-    const inSightline=atDeck && (skyIndex>=0 || (c.position.z<65 && Math.abs(c.position.x-74)<85));
+    const inSightline=(P.c.id==='goku' && Math.hypot(c.position.x-P.pos.x,c.position.z-P.pos.z)<40) || atDeck && (skyIndex>=0 || (c.position.z<65 && Math.abs(c.position.x-74)<85));
     c.visible = !inSightline && !(growSize() >= 4 && (Math.hypot(c.position.x - P.pos.x, c.position.z - P.pos.z) < clearR ||
       Math.hypot(c.position.x - camera.position.x, c.position.z - camera.position.z) < clearR));
     // Clouds wrap around the player so the sky is never empty, even far out in the city.
@@ -6468,14 +6702,15 @@ function updateCamera(dt) {
     const weight=1-THREE.MathUtils.smoothstep(Math.abs(P.pos.z-29),4,25);
     indoorTarget.y+=weight*camDist*.23;
   }
-  const dash=racer.velocity/95;
+  const blue=P.c.id==='goku';
+  const dash=blue?flight.speed*(reducedMotion.matches?.28:.53+.47*flight.boost):racer.velocity/95;
   if(P.c.id==='sonic' && !room){
     indoorTarget.x+=P.vel.x*0.034;
     indoorTarget.z+=P.vel.z*0.034;
   }
   // Ease into a wider lens and lead the player slightly during outdoor runs.
   const follow=freeExplore && !room && !reducedMotion.matches && !chest.active &&
-    !cosmic.pose && !mega && P.c.id!=='sonic';
+    !cosmic.pose && !mega && !blue && P.c.id!=='sonic';
   const speed=Math.hypot(P.vel.x,P.vel.z);
   speedView+=((follow?THREE.MathUtils.smoothstep(speed,3,15):0)-speedView)*(1-Math.exp(-dt*5));
   if(follow){
@@ -6483,7 +6718,7 @@ function updateCamera(dt) {
     indoorTarget.x+=P.vel.x*lead;
     indoorTarget.z+=P.vel.z*lead;
   }
-  camTarget.lerp(indoorTarget, 1-Math.exp(-dt*(10+dash*34)));
+  camTarget.lerp(indoorTarget, blue?1:1-Math.exp(-dt*(10+dash*34)));
   // Tilt the high camera toward the ground but preserve the full orbit controls.
   const raised=camPitch+altitude*.31*(1-clamp((camPitch-.04)/.51,0,1));
   const pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(raised,0.045,cosmic.pose), clamp(camPitch + 0.53, 0.78, 1.10), indoorView);
@@ -6501,15 +6736,16 @@ function updateCamera(dt) {
   if(freeExplore){
     aerialView = d > (aerialView ? 112 : 135);
     const reach=Math.max(compactDisplay?8:11,Math.min(compactDisplay?10:14,camDist*zoom/70));
-    const high=THREE.MathUtils.smoothstep(d,23,195);
+    const cruise=blue?THREE.MathUtils.smoothstep(P.pos.y,30,70):0;
+    const high=Math.max(cruise*.34,THREE.MathUtils.smoothstep(d,23,195));
     const range=THREE.MathUtils.lerp(compactDisplay?112:165,(reach-0.6)*CITY_CHUNK,high);
     terrainRange=range;
     scene.fog.color.copy(dawnHaze).lerp(distanceTint,altitude);
     scene.fog.near=THREE.MathUtils.lerp(48,d+range*0.28,high);
     scene.fog.far=d+range;
-    cityFocus.set(P.pos.x,P.pos.z,d,THREE.MathUtils.smoothstep(d,14,60));
+    cityFocus.set(P.pos.x,P.pos.z,d,Math.max(cruise,THREE.MathUtils.smoothstep(d,14,60)));
     radius=Math.ceil(range/CITY_CHUNK)+1;
-    if(d<16)radius=0;
+    if(d<16 && !cruise)radius=0;
     if(radius && !panorama)panorama=makePanorama();
     const depth=P.c.id==='godzilla'?Math.max(range,1.6*P.h):range;
     const far=cosmic.pose>0?Math.max(2500,d*5):Math.max(500,Math.ceil((d+depth+170)/250)*250);
@@ -6726,6 +6962,7 @@ function openExploreMap() {
   drawMini($('exploreMap'));
 }
 function travelToPlace(place) {
+  clearFlight();
   const {x,y=0,z,yaw,pitch}=place;
   leavePlanet();
   if(place===CITY.fort){
@@ -6772,7 +7009,7 @@ function travelToPlace(place) {
   $('toast').classList.remove('show');
   setHint('');
   streamOuterCity(x, z);
-  if (P.c.suit || P.c.shift) refreshPlayerArmor();
+  if (P.c.suit || P.c.shift || P.c.id==='goku') refreshPlayerArmor();
   if(place===CITY.fort)toast('רוצו ישר דרך החומות!',3);
   if(place===CITY.deck || place===CITY.castle) {
     buddySay(place===CITY.deck?'חפשו את כוכב הלכת עם הטבעות!':'רוצו ישר לתוך הטירה!',3);
@@ -6780,6 +7017,14 @@ function travelToPlace(place) {
   show('play');
 }
 function configureFreeExplore() {
+  $('flightTrip').classList.add('focusable');
+  $('flightTrip').onclick=()=>{
+    initAudio();
+    pickSel=CHARS.findIndex(c=>c.id==='goku');
+    const resume=started;
+    startPlay();
+    if(resume){travelToPlace(skyStart);camPitch=.18;}
+  };
   document.body.classList.add('free-explore');
   document.title = $('menuTitle').textContent = 'טיול חופשי בעיר';
   $('exploreIntro').classList.remove('hidden');
@@ -6817,22 +7062,23 @@ function configureFreeExplore() {
     list.append(button);
   }
 }
+const skyStart={x:74,y:72,z:26,yaw:0};
 function startPlay(destination) {
   const trip=[CITY.deck,CITY.castle,CITY.reef,CITY.fort].includes(destination)?destination:null;
   if (!started || pickSel !== P.ci || !P.m) setCharacter(pickSel, started);
   if (!started) {
     started = true;
     if (freeExplore) {
-      travelToPlace(trip || (P.c.id==='sonic'?{x:90,z:-150,yaw:0}:CITY.plaza));
+      travelToPlace(trip || (P.c.id==='goku'?skyStart:P.c.id==='sonic'?{x:90,z:-150,yaw:0}:CITY.plaza));
       if(P.c.id==='sonic')P.yaw=camYaw;
-      if(!trip)camPitch = 0.085;
+      if(!trip)camPitch = P.c.id==='goku'?.18:.085;
     }
     if (BUD.guide) setBuddyTarget(findBuddyTarget());
     if (!freeExplore && BUD.step) {
       camYaw = Math.atan2(P.pos.x - BUD.step.x, P.pos.z - BUD.step.z);
       P.yaw = camYaw + PI;
     }
-    buddySay(P.c.id==='godzilla' && trip===CITY.castle?'גדלו עד פי 300 או רוצו אל הטירה!':
+    buddySay(P.c.id==='goku'?'טוסו דרך שבע טבעות לטורבו זהב!':P.c.id==='godzilla' && trip===CITY.castle?'גדלו עד פי 300 או רוצו אל הטירה!':
       trip===CITY.fort?'רוצו דרך הטירה!':trip===CITY.reef?'ברוכים הבאים לרחוב האננס!':trip===CITY.deck?'הביטו מעל המגדלים וחפשו כוכב לכת עם טבעות!':
       freeExplore ? (!trip && P.c.id==='sonic'?'בכיכר טיימס מחכה לכם טירת קוביות!':'רוצו ישר לתוך טירת הקוביות ותראו איך היא נבנית מחדש!')
       : BUD.target ? BUDDY_INVITATION
@@ -6879,7 +7125,13 @@ $('bKeep').onclick = () => show('play');
 $('bSwap').onclick = openPick;
 $('bGuide').onclick = toggleBuddyGuide;
 $('bAskBuddy').onclick = askBuddy;
-$('bArmor').onclick = () => P.c.resize ? growHulkbuster(-1) : cycleArmor();
+$('bArmor').addEventListener('pointerdown',e=>{
+  if(P.c.id!=='goku')return;
+  e.preventDefault();flight.down=true;e.currentTarget.setPointerCapture(e.pointerId);
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])
+  $('bArmor').addEventListener(event,()=>flight.down=false);
+$('bArmor').onclick = () => P.c.id==='goku'?null:P.c.resize ? growHulkbuster(-1) : cycleArmor();
 $('bGrow').onclick = () => growHulkbuster();
 $('bPause').onclick = () => onKey('Escape');
 $('bMap').onclick = openExploreMap;
@@ -6920,7 +7172,7 @@ if(freeExplore){
 load();
 const requestedHero = new URLSearchParams(location.search).get('hero');
 const requestedForm = Math.max(0,['normal','super','hyper'].indexOf(new URLSearchParams(location.search).get('form')));
-if (freeExplore && ['venom','sponge','hulk','patrick','sonic','godzilla'].includes(requestedHero))
+if (freeExplore && ['venom','sponge','hulk','patrick','sonic','godzilla','goku'].includes(requestedHero))
   P.ci = CHARS.findIndex(c => c.id === requestedHero);
 buildWorld();
 const citadel=freeExplore?makeCitadel():null;
@@ -6991,6 +7243,7 @@ function frame(now) {
 }
 show('menu');
 const destinationKey=new URLSearchParams(location.search).get('place');
+if(freeExplore && requestedHero==='goku' && !destinationKey)startPlay();
 if(freeExplore && ['castle','deck','fort','reef'].includes(destinationKey))startPlay(CITY[destinationKey]);
 // A direct preview shares the same size state as normal growth.
 if(freeExplore && requestedHero==='godzilla' && new URLSearchParams(location.search).get('size')==='300'
