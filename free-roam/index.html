@@ -3243,16 +3243,20 @@ function buildCityChunk(ix, iz, scenery=false) {
   return { x, z, group, skyline, landmarkSkyline, bounds, buildings, parks, colliders, landmark, tramps: chunkTramps, floaters };
 }
 
+let streamedRadius=0;
 function streamOuterCity(x, z) {
   const ix = Math.floor(x / CITY_CHUNK), iz = Math.floor(z / CITY_CHUNK);
-  if (ix === cityChunkX && iz === cityChunkZ) return;
+  // In giant mode the panorama draws the streets. Keep just the nearest
+  // blocks for the minimap and restore the full playable grid on descent.
+  const tiles=P.h>200?1:cityChunkRadius;
+  if (tiles===streamedRadius && ix === cityChunkX && iz === cityChunkZ) return;
   // Keep the nearby collision grid stable during small steps across a seam.
-  if (aerialView && Math.abs(x-(cityChunkX+0.5)*CITY_CHUNK)<CITY_CHUNK*0.7 &&
+  if (tiles===streamedRadius && aerialView && Math.abs(x-(cityChunkX+0.5)*CITY_CHUNK)<CITY_CHUNK*0.7 &&
       Math.abs(z-(cityChunkZ+0.5)*CITY_CHUNK)<CITY_CHUNK*0.7) return;
-  cityChunkX = ix; cityChunkZ = iz;
+  cityChunkX = ix; cityChunkZ = iz; streamedRadius=tiles;
   const keep = new Set();
-  for (let dx = -cityChunkRadius; dx <= cityChunkRadius; dx++) {
-    for (let dz = -cityChunkRadius; dz <= cityChunkRadius; dz++) {
+  for (let dx = -tiles; dx <= tiles; dx++) {
+    for (let dz = -tiles; dz <= tiles; dz++) {
       if (!isIslandChunk(ix + dx, iz + dz) && !reservedBlock(ix+dx,iz+dz)) keep.add((ix + dx) + ',' + (iz + dz));
     }
   }
@@ -5583,6 +5587,7 @@ function createStarlight(){
   }};
 }
 
+let giantRun=0,runLens=0;
 function updatePlayer(dt) {
   updateCosmic(dt);
   updateChestInput(dt);
@@ -5602,16 +5607,21 @@ function updatePlayer(dt) {
   }
   const sonicSpeed=cameraRoom?9:12+(SONIC_FORMS[racer.level].speed-12)*racer.charge;
   const inFort=freeExplore && Math.abs(P.pos.x-CITY.fort.x)<690 && Math.abs(P.pos.z)<900;
-  const spd = inFort && big>=120 ? (big>=240?154:114) :
-    sonic?sonicSpeed:(hulk ? 8 : c.speed * (P.armor === 1 ? 1.15 : 1)) * Math.min(2.5 + megaAmount()*4, 1 + (big - 1) * 0.1) * (P.flying && c.flyFast ? 1.4 : 1);
+  const baseSpeed = sonic?sonicSpeed:(hulk ? 8 : c.speed * (P.armor === 1 ? 1.15 : 1)) * Math.min(2.5 + megaAmount()*4, 1 + (big - 1) * 0.1) * (P.flying && c.flyFast ? 1.4 : 1);
+  // Immediate steering and stopping, even while accelerating to a giant run.
+  const strength=freeExplore?THREE.MathUtils.smoothstep(big,6,112):0;
   const locked = harbor.liftTime > 0 || !!P.assembly;
+  const moving = !locked && len>.08;
+  giantRun=(!moving || !strength)?0:Math.min(1,giantRun+dt*1.8);
+  const strideSpeed=Math.min(295,62+.79*big);
+  const spd=THREE.MathUtils.lerp(baseSpeed,Math.max(baseSpeed,strideSpeed*(.6+.4*giantRun)),strength);
   P.vel.x = locked ? 0 : mx * spd;
   P.vel.z = locked ? 0 : mz * spd;
-  const moving = !locked && len > 0.08;
+
   if (moving) { P.yaw = lerpAngle(P.yaw, Math.atan2(mx, mz), Math.min(1, dt * 12)); }
   else if(sonic && racer.flash>0) P.yaw=lerpAngle(P.yaw,camYaw,1-Math.exp(-dt*9));
   // gentle auto-camera behind player while walking
-  if (moving && !sonic && !inFort && time - lastCamInput > 1.5 && Math.abs(camInput) < 0.01) camYaw = lerpAngle(camYaw, P.yaw + PI, dt * 0.8 * len);
+  if (moving && !sonic && !inFort && big<30 && time - lastCamInput > 1.5 && Math.abs(camInput) < 0.01) camYaw = lerpAngle(camYaw, P.yaw + PI, dt * 0.8 * len);
   if (!locked && pressed('jump')) {
     if (P.onGround) {
       P.vel.y = (hulk ? 12.5 : c.jump) * Math.min(3.5, 1 + (big - 1) * 0.2);
@@ -5770,7 +5780,7 @@ function updatePlayer(dt) {
   }
   P.celebrate = Math.max(0, P.celebrate - dt);
   animateCharacter(m, dt, {
-    speed: velocity / (1 + megaAmount()*11), ground: P.onGround, vy: P.vel.y, flight: P.flying && canFly(),
+    speed: strength>.1 ? Math.min(10,velocity/(1+big*.088)) : velocity / (1 + megaAmount()*11), ground: P.onGround, vy: P.vel.y, flight: P.flying && canFly(),
     pointing: !!webZip.target,
     float: P.c.float && held.jump && P.vel.y < 0,
     building: !!pile && pile.progress > 0, cheer: P.celebrate > 0 && P.onGround && velocity < 1,
@@ -6001,9 +6011,8 @@ const dawnHaze = new THREE.Color(sunset?'#ffa177':'#ffdeb9');
 const solar=[
   ['כוכב חמה','Mercury',180,400,10,'#e4ded3','#98918b','#3e3a43'],
   ['נוגה','Venus',390,416,15,'#fffbd0','#e9bb65','#8d512b'],
-  ['כדור הארץ','Earth',1465,406,17,'#c3f8ff','#278bd8','#0c2363'],
   ['מאדים','Mars',1515,380,11,'#ffd0a5','#cf542b','#702621'],
-  ['צדק','Jupiter',745,404,28,'#fff2cf','#e1ae88','#724737'],
+  ['צדק','Jupiter',1460,410,24,'#fff2cf','#e1ae88','#724737'],
   ['שבתאי','Saturn',1573,417,17,'#fffad9','#edbb76','#79536a'],
   ['אורנוס','Uranus',1060,396,19,'#edffff','#82d8db','#438995'],
   ['נפטון','Neptune',1900,408,18,'#8bd9ff','#2866d6','#13246b']
@@ -6021,7 +6030,7 @@ function nextPlanet(){
   camYaw=(u-1536)*2*PI/2048;
   camPitch=.19-(512-v)*PI/1024;
   lastCamInput=time;
-  $('planetTrip').textContent=(skyIndex+1)+' / 8 · '+name+' · '+en+'  |  הבא';
+  $('planetTrip').textContent=(skyIndex+1)+' / '+solar.length+' · '+name+' · '+en+'  |  הבא';
   sfx(360+skyIndex*52,.24,'sine',.05,140);
 }
 
@@ -6058,7 +6067,7 @@ function makeMorningSky() {
     }
     g.globalAlpha=1;
     function planet(px,py,r,light,mid,shade,id){
-      const rings=id===5;
+      const rings=id==='Saturn';
       g.save();g.translate(px,py);
       g.scale(1/Math.cos((512-py)*PI/1024),1);
       g.rotate(-.29);
@@ -6079,34 +6088,28 @@ function makeMorningSky() {
       const oval=(x,y,w,h,c,angle=0)=>{
         g.fillStyle=c;g.beginPath();g.ellipse(x*r,y*r,w*r,h*r,angle,0,2*PI);g.fill();
       };
-      if(id===0){
+      if(id==='Mercury'){
         for(let i=0;i<32;i++){
           const u=stars()*2-1,v=stars()*2-1,d=.04+stars()*.13;
           oval(u,v,d,d,'#f5ebcf66');oval(u+.02,v-.03,d,d,'#27203066');
         }
-      }else if(id===2){
-        for(const [x,y,w,h,a] of [[-.48,-.43,.38,.21,.1],[-.34,-.12,.17,.32,-.6],[-.18,.38,.19,.41,.35],[.56,-.4,.48,.23,.2],[.48,.09,.24,.39,-.22]]){
-          oval(x,y,w,h,'#67ba62',a);
-        }
-        oval(0,-.94,.56,.11,'#fff');
-        for(const y of [-.6,-.21,.38])oval(.06,y,.84,.05,'#ffffff9e',-.12);
-      }else if(id===3){
+      }else if(id==='Mars'){
         oval(-.2,.14,.57,.17,'#832e247d',.27);oval(.52,-.15,.24,.15,'#82231b9a');
         oval(0,-.94,.53,.12,'#ffe9dc');
       }else{
         for(let i=-5;i<=5;i++){
-          const bands=id===4?['#8e462cb0','#fff3cfad','#d7794a99']:id===1?['#fff6cb75','#c67e3b5e']:['#ffffff38','#4631511d'];
+          const bands=id==='Jupiter'?['#8e462cb0','#fff3cfad','#d7794a99']:id==='Venus'?['#fff6cb75','#c67e3b5e']:['#ffffff38','#4631511d'];
           g.beginPath();g.ellipse(0,(i/5-.22)*r,1.38*r,.24*r,0,0,PI);
           g.lineWidth=r*(.05+stars()*.12);g.strokeStyle=bands[(i+6)%bands.length];g.stroke();
         }
-        if(id===4){oval(.31,.28,.29,.155,'#ffe0b7');oval(.31,.28,.23,.119,'#bb4729');}
-        if(id===7)oval(-.38,.18,.24,.096,'#153595');
+        if(id==='Jupiter'){oval(.31,.28,.29,.155,'#ffe0b7');oval(.31,.28,.23,.119,'#bb4729');}
+        if(id==='Neptune')oval(-.38,.18,.24,.096,'#153595');
       }
       g.restore();
       if(rings)band(0);
       g.restore();
     }
-    solar.forEach(([name,en,x,y,r,light,mid,shade],id)=>planet(x,y,r,light,mid,shade,id));
+    solar.forEach(([name,en,x,y,r,light,mid,shade])=>planet(x,y,r,light,mid,shade,en));
     // Wind-stretched clouds with warm light underneath.
     for(let i=0;i<64;i++){
       const cx=60+random()*(w-120),cy=354+random()*137;
@@ -6129,6 +6132,208 @@ function makeMorningSky() {
   dome.renderOrder=-10;
   scene.add(dome);
   return dome;
+}
+
+// The dome is already camera-centered. Intersect the rays with a stylized
+// planet behind the flat, playable city without loading extra physics blocks.
+function makeHorizon(dome){
+  const daylight=dome.material;
+  const rng=cityChunkRandom(91,47);
+  const data=new Uint8Array(256*256*4);
+  for(let i=0;i<data.length;i+=4){
+    data[i]=data[i+1]=data[i+2]=Math.floor(rng()*256);data[i+3]=255;
+  }
+  const noise=new THREE.DataTexture(data,256,256,THREE.RGBAFormat);
+  noise.wrapS=noise.wrapT=THREE.RepeatWrapping;
+  noise.magFilter=THREE.LinearFilter;noise.minFilter=THREE.LinearMipMapLinearFilter;
+  noise.generateMipmaps=true;noise.needsUpdate=true;
+  const uniforms={
+    dawn:{value:daylight.map},terrain:{value:noise},eye:{value:new THREE.Vector3()},
+    ground:{value:new THREE.Vector2()},reach:{value:800},blend:{value:0},drift:{value:0}
+  };
+  const earth=new THREE.ShaderMaterial({
+    uniforms, side:THREE.BackSide,depthWrite:false,
+    vertexShader:`
+      varying vec2 skyUV;
+      varying vec3 sight;
+      void main(){
+        skyUV=uv;
+        sight=position;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`uniform sampler2D dawn;
+uniform sampler2D terrain;
+uniform vec3 eye;
+uniform vec2 ground;
+uniform float reach;
+uniform float blend;
+uniform float drift;
+varying vec2 skyUV;
+varying vec3 sight;
+
+float n(vec2 p){return texture2D(terrain,p/256.).r;}
+float field(vec2 p){
+  return .53*n(p)+.25*n(2.13*p+31.)+.13*n(4.36*p)+.065*n(9.2*p)+.025*n(21.*p);
+}
+void main(){
+  vec3 ray=normalize(sight);
+  // Keep the rising sun and star field above the limb as the camera climbs.
+  vec2 sky=skyUV;
+  sky.y=clamp(sky.y+blend*.095,0.,1.);
+  vec3 air=texture2D(dawn,sky).rgb;
+  air*=mix(vec3(1.),vec3(.45,.59,.83),blend*smoothstep(-.23,.18,ray.y));
+  vec3 sun=normalize(vec3(.075,-.12,-1.));
+  float facing=max(dot(ray,sun),0.);
+  vec3 gleam=mix(vec3(.23,.66,1.),vec3(1.,.61,.31),pow(facing,7.));
+  // Sightline tangent to a sphere centered directly below the playable area.
+  const float R=17500.;
+  vec3 origin=eye+vec3(0.,R+3.,0.);
+  float b=dot(origin,ray);
+  float tangent=sqrt(max(0.,dot(origin,origin)-R*R));
+  float edge=(-b-tangent)/R;
+  vec3 color=air;
+  if(edge<0.){
+    color+=gleam*(.48*exp(edge*38.)+.14*exp(edge*9.));
+  }else{
+    float t=-b-sqrt(max(0.,b*b-tangent*tangent));
+    vec3 hit=eye+ray*t;
+    vec2 coord=ground+hit.xz;
+    float dist=length(hit.xz);
+    vec2 p=coord/1520.+vec2(37.6,21.1);
+    float h=field(p);
+    float micro=n(p*79.);
+    float coast=smoothstep(.45,.465,h);
+    float shelf=smoothstep(.31,.45,h);
+    vec3 water=mix(vec3(.025,.135,.32),vec3(.04,.55,.68),shelf*shelf);
+    water+=vec3(.97,.66,.31)*pow(facing,42.)*(.35+.52*micro);
+    vec3 land=mix(vec3(.34,.62,.45),vec3(.085,.32,.31),smoothstep(.46,.64,h));
+    float ridge=smoothstep(.56,.75,h)*(.18+.82*micro);
+    land=mix(land,vec3(.48,.46,.53),ridge);
+    land+=vec3(.54,.50,.45)*smoothstep(.74,.82,h+micro*.045);
+    float slope=h-field(p+vec2(.012,.024));
+    land*=clamp(1.+slope*6.5,.65,1.34);
+    land+=.065*(micro-.5);
+    land+=vec3(.38,.28,.13)*(1.-smoothstep(.46,.49,h));
+    color=mix(water,land,coast);
+    // Sparse, illuminated coastal settlements, with fixed world coordinates.
+    float town=(1.-smoothstep(.015,.095,abs(h-.515)))*smoothstep(.42,.7,n(p*8.));
+    vec2 cell=abs(fract(coord/93.)-.5);
+    float road=smoothstep(.454,.49,max(cell.x,cell.y));
+    color+=town*vec3(1.,.65,.26)*(.1+road*.28+smoothstep(.76,.9,micro));
+    // Soft cloud streaks, advected separately from the land.
+    vec2 wind=coord/vec2(1550.,660.)+vec2(-drift,93.);
+    float vapor=field(wind+.35*n(p*3.));
+    float cloud=smoothstep(.56,.75,vapor)*smoothstep(790.,2300.,dist);
+    color=mix(color,mix(vec3(.68,.77,.94),vec3(1.,.94,.84),micro),cloud*.87);
+    color=mix(color,vec3(.32,.48,.55)+(.6*road+.35*micro-.2)*.1,1.-smoothstep(reach*.72,reach*1.62,dist));
+    color=mix(color,vec3(.21,.45,.73),.46*smoothstep(1300.,8200.,dist));
+    color=mix(color,gleam,.76*exp(-edge*17.));
+  }
+  color+=vec3(.68,.91,1.)*(.5*exp(-abs(edge)*255.));
+  gl_FragColor=vec4(mix(texture2D(dawn,skyUV).rgb,color,blend),1.);
+}
+`
+  });
+  return (amount,reach)=>{
+    dome.material=amount>0?earth:daylight;
+    dome.renderOrder=amount>0?90:-10;
+    uniforms.blend.value=amount;
+    uniforms.eye.value.set(camera.position.x-P.pos.x,camera.position.y,camera.position.z-P.pos.z);
+    uniforms.ground.value.set(P.pos.x,P.pos.z);
+    uniforms.reach.value=reach;
+    uniforms.drift.value=time*.012;
+  };
+}
+
+// One batch of low cloud banks for parallax. They stay at a fixed altitude,
+// wrap behind the player and thin out between the hero and the camera.
+function makeCloudLayer(){
+  const random=cityChunkRandom(2,36);
+  const banks=Array.from({length:compactDisplay?26:44},()=>({
+    x:random()*3600,z:random()*3600,y:115+random()*155,size:60+random()*105
+  }));
+  const material=new THREE.MeshLambertMaterial({fog:false,color:0xfff6eb,emissive:0x3a3850});
+  const batch=new THREE.InstancedMesh(new THREE.SphereGeometry(.5,10,7),material,banks.length*5);
+  batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  batch.frustumCulled=false;batch.visible=false;scene.add(batch);
+  const m=new THREE.Matrix4(),wrap=x=>x-3600*Math.round(x/3600);
+  return amount=>{
+    batch.visible=amount>0;
+    if(!batch.visible)return;
+    let index=0;
+    for(const b of banks){
+      const x=wrap(b.x+time*13-P.pos.x),z=wrap(b.z-P.pos.z);
+      const along=x*Math.sin(camYaw)+z*Math.cos(camYaw);
+      const side=Math.abs(x*Math.cos(camYaw)-z*Math.sin(camYaw));
+      const fade=1-THREE.MathUtils.smoothstep(Math.hypot(x,z),1250,1780);
+      const clear=THREE.MathUtils.smoothstep(side,140+P.r,380+P.r);
+      const size=b.size*amount*fade*(along>-180?clear:1);
+      if(size<1)continue;
+      for(let j=-2;j<=2;j++){
+        const width=(1-.19*Math.abs(j))*size;
+        m.makeScale(width*1.55,width*(j?.38:.54),width*.88);
+        m.setPosition(P.pos.x+x+j*size*.5,b.y+(j===0?.11:0)*size,P.pos.z+z+size*.19*Math.sin(j*4));
+        batch.setMatrixAt(index++,m);
+      }
+    }
+    batch.count=index;batch.instanceMatrix.needsUpdate=true;
+  };
+}
+
+// Overlapping footfalls: a pressure wave, a dust crown and a short low thump.
+// Trigger from the actual walk phase, never from a repeating timer.
+function makeFootfalls(group){
+  const circle=new THREE.RingGeometry(.93,1,64);
+  const waves=Array.from({length:4},()=>{
+    const ring=new THREE.Mesh(circle,new THREE.MeshBasicMaterial({transparent:true,
+      side:THREE.DoubleSide,depthWrite:false,fog:false}));
+    ring.rotation.x=-PI/2;ring.visible=false;group.add(ring);
+    return {ring,age:1};
+  });
+  const grit=new THREE.InstancedMesh(GEO.box,new THREE.MeshLambertMaterial({color:0xe1bb84}),64);
+  grit.frustumCulled=false;grit.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  group.add(grit);
+  const pose=new THREE.Object3D();
+  let last=-1,index=0,owner;
+  return (dt,weight)=>{
+    const gait=P.m.pose;
+    const step=Math.floor(((gait?.phase||0)+PI/2)/PI)%2;
+    if(owner!==P.m || weight<.01){
+      owner=P.m;last=-1;
+      for(const w of waves){w.age=1;w.ring.visible=false;}
+      grit.visible=false;
+      if(weight<.01)return;
+    }
+    if(!P.onGround)last=-1;
+    else if(last!==step && (last<0 || gait.gait>.25)){
+      const landing=last<0;
+      last=step;
+      const w=waves[index++%waves.length];
+      const side=landing?0:(step?1:-1)*P.r*.67;
+      w.ring.position.set(P.pos.x+side*Math.cos(P.yaw),Math.max(1.1,P.h*.003)+P.pos.y,P.pos.z-side*Math.sin(P.yaw));
+      w.age=0;w.span=P.r*(landing?3.8:2.45);
+      w.ring.material.color.set(growCfg()?.aura||'#9ffaff');
+      if(!P.growAnim && (gait.gait>.25 || gait.impact>.1))sfx(83,.25,'sine',.085*weight,-49);
+    }
+    let count=0;
+    for(const w of waves){
+      if(w.age>=1)continue;
+      const t=w.age=Math.min(1,w.age+dt*1.48);
+      w.ring.visible=t<1;w.ring.scale.setScalar(w.span*(.18+.82*(2*t-t*t)));
+      w.ring.material.opacity=weight*(1-t)*.84;
+      if(reducedMotion.matches || t>=.78)continue;
+      for(let i=0;i<16;i++){
+        const angle=i*2.4,range=w.span*(.12+t*(.5+.16*Math.sin(i)));
+        pose.position.copy(w.ring.position);
+        pose.position.x+=Math.cos(angle)*range;pose.position.z+=Math.sin(angle)*range;
+        pose.position.y+=w.span*t*(.78-t)*(.28+.32*(i%4));
+        pose.scale.setScalar(w.span*.028*(1-t/.78)*weight);
+        pose.rotation.set(i+t*6,i*3,t*4);pose.updateMatrix();
+        grit.setMatrixAt(count++,pose.matrix);
+      }
+    }
+    grit.count=count;grit.visible=count>0;grit.instanceMatrix.needsUpdate=true;
+  };
 }
 
 // At giant scale the camera can be a kilometre behind the hero. Fade the
@@ -6204,13 +6409,11 @@ function makePanorama() {
     for(const key of cache.keys())if(!keep.has(key))cache.delete(key);
     for(const b of [streets,towers,wedges,props])b.flush();
   }
-  const ripple = new THREE.Mesh(new THREE.RingGeometry(0.97,1,80),
-    new THREE.MeshBasicMaterial({color:0x9ffaff,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
-  ripple.rotation.x=-PI/2;group.add(ripple);
-  let lastX,lastZ,lastRadius,lastAerial,step=-1,age=1,slam=false;
+  const footfalls=makeFootfalls(group);
+  let lastX,lastZ,lastRadius,lastAerial;
   return {group,update(amount,dt,radius){
     group.visible=radius>0;
-    if(!group.visible){step=-1;age=1;return;}
+    if(!group.visible){footfalls(dt,0);return;}
     // Aerial scenery has no holes for playable chunks. Keep spare rows
     // past the fog and reuse them while crossing neighboring block boundaries.
     const margin=aerialView?2:0;
@@ -6219,18 +6422,7 @@ function makePanorama() {
       lastAerial=aerialView;
       rebuild(radius+Math.ceil(margin*Math.SQRT2)); lastX=cityChunkX;lastZ=cityChunkZ;lastRadius=radius;
     }
-    ripple.visible=amount>0;
-    if(!ripple.visible){step=-1;age=1;return;}
-    const beat=Math.floor(((P.m.pose?.phase || 0)+PI/2)/PI)%2;
-    if(amount>0.94 && P.onGround && (step<0 || (P.m.pose?.gait>0.3 && beat!==step))){
-      slam=P.c.id==='patrick' && step<0;
-      ripple.material.color.set(P.c.id==='patrick'?'#ff87be':'#9ffaff');
-      step=beat;age=0;ripple.position.set(P.pos.x,1.5,P.pos.z);
-    }
-    if(!P.onGround) step=-1;
-    age=Math.min(1,age+dt*1.5);
-    ripple.scale.setScalar(P.r*(1+age*(slam?6:3.6)));
-    ripple.material.opacity=amount*(1-age)*0.94;
+    footfalls(dt,Math.max(amount,THREE.MathUtils.smoothstep(P.h,45,210)));
   }};
 }
 
@@ -6240,6 +6432,9 @@ let speedView=0;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function updateCamera(dt) {
   const mega=megaAmount();
+  const altitude=freeExplore ? THREE.MathUtils.smoothstep(P.h,105,510) : 0;
+  const runTarget=reducedMotion.matches?0:altitude*giantRun*clamp(Math.hypot(P.vel.x,P.vel.z)/100,0,1);
+  runLens+=(runTarget-runLens)*(1-Math.exp(-dt*5));
   if(!freeExplore) {
     scene.background.copy(islandSky).lerp(shoreColor,clamp((-P.pos.x-23)/37,0,1));
     scene.fog.color.copy(scene.background);
@@ -6289,7 +6484,9 @@ function updateCamera(dt) {
     indoorTarget.z+=P.vel.z*lead;
   }
   camTarget.lerp(indoorTarget, 1-Math.exp(-dt*(10+dash*34)));
-  const pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(camPitch,0.045,cosmic.pose), clamp(camPitch + 0.53, 0.78, 1.10), indoorView);
+  // Tilt the high camera toward the ground but preserve the full orbit controls.
+  const raised=camPitch+altitude*.31*(1-clamp((camPitch-.04)/.51,0,1));
+  const pitch = THREE.MathUtils.lerp(THREE.MathUtils.lerp(raised,0.045,cosmic.pose), clamp(camPitch + 0.53, 0.78, 1.10), indoorView);
   const roomSpan = room ? Math.max(room.halfX, room.halfZ) : 6.45;
   const wideDistance = (6 + roomSpan * 1.27) * (portrait ? 1.11 : 1) * clamp(camZoom, 0.87, 1.2);
   const framing = clamp((0.74+(growCfg()?.titan?0.09*mega:0))/camera.aspect,1,2.8);
@@ -6300,12 +6497,14 @@ function updateCamera(dt) {
   const extra=reefView*Math.max(0,Math.min(100,39/camera.aspect)-camDist*zoom);
   const tailSpace=P.c.id==='godzilla'?1.12:1;
   const d = THREE.MathUtils.lerp((camDist*zoom*tailSpace+extra)*(1+dash*0.45+cosmic.pose*(portrait?0.25:0.22)), wideDistance, indoorView);
-  let radius=0;
+  let radius=0,terrainRange=0;
   if(freeExplore){
     aerialView = d > (aerialView ? 112 : 135);
     const reach=Math.max(compactDisplay?8:11,Math.min(compactDisplay?10:14,camDist*zoom/70));
     const high=THREE.MathUtils.smoothstep(d,23,195);
     const range=THREE.MathUtils.lerp(compactDisplay?112:165,(reach-0.6)*CITY_CHUNK,high);
+    terrainRange=range;
+    scene.fog.color.copy(dawnHaze).lerp(distanceTint,altitude);
     scene.fog.near=THREE.MathUtils.lerp(48,d+range*0.28,high);
     scene.fog.far=d+range;
     cityFocus.set(P.pos.x,P.pos.z,d,THREE.MathUtils.smoothstep(d,14,60));
@@ -6322,7 +6521,7 @@ function updateCamera(dt) {
       camera.updateProjectionMatrix();
     }
   }
-  const fov = skyIndex>=0 ? 39 : THREE.MathUtils.lerp((portrait ? 64 : 58)+dash*13+speedView*4, portrait ? 72 : 64, indoorView);
+  const fov = skyIndex>=0 ? 39 : THREE.MathUtils.lerp((portrait ? 64 : 58)+dash*13+speedView*4+runLens*7, portrait ? 72 : 64, indoorView);
   if (Math.abs(camera.fov - fov) > 0.025) { camera.fov = fov; camera.updateProjectionMatrix(); }
   camera.position.set(camTarget.x + Math.sin(camYaw) * Math.cos(pitch) * d, camTarget.y + Math.sin(pitch) * d, camTarget.z + Math.cos(camYaw) * Math.cos(pitch) * d);
   if (camera.position.y < 0.6) camera.position.y = 0.6;
@@ -6344,6 +6543,8 @@ function updateCamera(dt) {
   panorama?.update(mega,dt,radius);
   if(freeExplore){
     citadel.sightline(); updateReef();
+    paintHorizon(altitude,terrainRange);
+    paintClouds(altitude);
     $('planetTrip').classList.toggle('hidden',!inObservatory());
   }
   camera.updateMatrixWorld();
@@ -6708,6 +6909,9 @@ function makePortraits() {
 //  BOOT + LOOP
 // =====================================================================
 const morningSky=freeExplore ? makeMorningSky() : null;
+const paintHorizon=freeExplore?makeHorizon(morningSky):null;
+const paintClouds=freeExplore?makeCloudLayer():null;
+const distanceTint=new THREE.Color('#527a8c');
 if(freeExplore){
   scene.fog.color.copy(dawnHaze);
   scene.background.copy(dawnHaze);
@@ -6788,6 +6992,14 @@ function frame(now) {
 show('menu');
 const destinationKey=new URLSearchParams(location.search).get('place');
 if(freeExplore && ['castle','deck','fort','reef'].includes(destinationKey))startPlay(CITY[destinationKey]);
+// A direct preview shares the same size state as normal growth.
+if(freeExplore && requestedHero==='godzilla' && new URLSearchParams(location.search).get('size')==='300'
+    && (!destinationKey || destinationKey==='fort')){
+  if(!started)startPlay();
+  P.grow=growMax();applyGrowScale(growCfg().sizes[P.grow]);refreshPlayerArmor();
+  camTarget.set(P.pos.x,P.pos.y+P.h*.59,P.pos.z);
+  BUD.sayT=0;
+}
 requestAnimationFrame(frame);
 </script>
 </body>
