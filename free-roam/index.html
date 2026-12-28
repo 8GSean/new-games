@@ -49,6 +49,8 @@
     border:2px solid #fff;overflow:hidden;opacity:0}
   #prog.show{opacity:1}
   #progIn{height:100%;width:0;background:linear-gradient(90deg,#4caf50,#cddc39)}
+  #planetTrip{position:absolute;top:12%;left:50%;transform:translateX(-50%);pointer-events:auto;cursor:pointer;
+    color:#fff8ca;background:#14264bea;border:2px solid #ffdf80;border-radius:22px;padding:9px 15px;font:700 clamp(15px,2.2vw,21px) Arial;max-width:58vw}
   #topBtns{position:absolute;top:168px;left:10px;display:flex;flex-direction:column;gap:8px;pointer-events:auto}
   #buddyHelp{position:absolute;z-index:2;top:10px;left:172px;width:min(220px,28vw);display:grid;gap:6px;pointer-events:auto}
   #buddyButtons{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
@@ -244,6 +246,7 @@
       <div><strong id="guideTitle" role="status"></strong><small id="guideDetail"></small></div>
     </div>
   </div>
+  <button id="planetTrip" class="hidden" type="button"></button>
   <div id="topBtns"><button id="bMap" class="hidden" aria-keyshortcuts="H">מפת העיר</button><button id="bSwap">החלף דמות</button><button id="bPause">עצירה</button></div>
   <div id="hint"></div>
   <div id="toast"></div>
@@ -275,6 +278,8 @@
   <p id="exploreIntro" class="hidden">רוצו לתוך טירת הקוביות או צפו בכוכבים ובמגדלים מהמצפה.</p>
   <div class="row"><button class="btn focusable" id="bStart">התחל לשחק</button></div>
   <div class="row hidden" id="dawnTrips">
+    <button class="btn blue" id="giantTrip">טירת הענקים</button>
+    <button class="btn blue" id="reefTrip">רחוב האננס</button>
     <button class="btn blue" id="castleTrip">לטירת הקוביות</button>
     <button class="btn blue" id="skyTrip">למצפה הכוכבים</button>
   </div>
@@ -2031,6 +2036,8 @@ const CITY = {
   west: 45,
   avenues: [53, 92, 113],
   streets: [-104, -55, -6, 23, 55, 98],
+  fort: { name:'טירת הענקים',x:2400,z:690,yaw:0,pitch:.4,color:'#ae83ed' },
+  reef: { name:'רחוב האננס',x:-480,z:29,yaw:0,pitch:.01,color:'#ffa34b' },
   castle: { name:'טירת הקוביות', x:74, z:1, yaw:0, pitch:.04, color:'#ffb428' },
   deck: { name:'מצפה הכוכבים', x:72.6, y:32.6, z:46, yaw:-.08, pitch:.015, color:'#91efff' },
   plaza: { name: 'כיכר טיימס', x: 74, z: 7, yaw: 0, color: '#ff8d45' },
@@ -2164,6 +2171,206 @@ function cityTaxiRoute(left, right, north, south) {
   route.lineTo(left + r, south); route.quadraticCurveTo(left, south, left, south - r);
   route.lineTo(left, north + r); route.quadraticCurveTo(left, north, left + r, north);
   return route;
+}
+
+// Reserve complete 60-unit city blocks so the procedural city never overlaps
+// these destinations or leaves collision boxes inside the courtyards.
+const reservedBlock=(ix,iz)=> (ix>=29 && ix<51 && iz>=-15 && iz<15) ||
+  (ix>=-10 && ix< -6 && iz>=-2 && iz<2);
+
+function makeCitadel(){
+  const root=new THREE.Group();
+  root.position.x=CITY.fort.x;
+  world.add(root);
+  root.visible=false;
+  const grass=mesh(new THREE.PlaneGeometry(1320,1800,22,30),mat('#64af8b'),root,0,0,0);
+  grass.rotation.x=-PI/2; grass.castShadow=false;
+  const path=mesh(GEO.box,mat('#e6b780'),root,0,.1,0,230,.4,1798);
+  path.castShadow=false;
+  const sides=[],pose=new THREE.Object3D();
+  // Each wall has its own timer. Reuse all GPU buffers during impacts.
+  for(let n=0;n<4;n++){
+    const group=new THREE.Group(); root.add(group); group.rotation.y=n*PI/2;
+    const pieces=[];
+    for(let col=-6;col<=6;col++){
+      const tower=Math.abs(col)===6;
+      if(tower && n%2)continue;
+      const count=tower?11:col%2?6:7;
+      for(let row=0;row<count;row++){
+        const paint=tower?['#3452ae','#4285d4']:['#7656be','#9374df'];
+        const color=row===count-1||row===4?'#ffbe36':Math.abs(col)<=1 && row<4?'#ba4854':paint[row%2];
+        pieces.push({x:col*60,y:23+row*46,z:360,color,tower,row});
+      }
+    }
+    const material=mat('#ffffff');
+    const bricks=new THREE.InstancedMesh(armorPlate,material,pieces.length);
+    const studs=new THREE.InstancedMesh(GEO.cyl,material,pieces.length*2);
+    for(const batch of [bricks,studs]){
+      batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      batch.frustumCulled=false;group.add(batch);
+    }
+    const caps=new THREE.Group();group.add(caps);
+    if(n%2===0)for(const sign of [-1,1]){
+      const x=sign*360;
+      mesh(GEO.cone,mat('#ca244c'),caps,x,566,360,117,132,117);
+      mesh(GEO.cyl,mat('#ffe07a'),caps,x,655,360,6,82,6);
+      mesh(GEO.box,mat('#ff386a'),caps,x+46,674,360,90,38,5);
+      pickupGlow(caps,'#ffdb76',703,68).position.set(x,703,360);
+    }
+    pieces.forEach((p,i)=>{
+      const tint=new THREE.Color(p.color);
+      bricks.setColorAt(i,tint); studs.setColorAt(i*2,tint);studs.setColorAt(i*2+1,tint);
+    });
+    function draw(age){
+      for(let i=0;i<pieces.length;i++){
+        const p=pieces[i];
+        const t=Math.max(0,age),f=Math.min(2,t);
+        const loose=1-THREE.MathUtils.smoothstep(t,4+p.row*.07,5+p.row*.07);
+        const airborne=Math.max(18-p.y,p.vy*f-315*f*f);
+        pose.position.set(p.x+p.vx*f*loose,p.y+airborne*loose,360+p.vz*f*loose);
+        pose.rotation.set(p.spin*f*loose,0,p.spin*.6*f*loose);
+        pose.scale.set(54,41,p.tower?76:44);
+        pose.updateMatrix();bricks.setMatrixAt(i,pose.matrix);
+        pose.scale.set(19,9,19);
+        for(let k=0;k<2;k++){
+          pose.position.set(k?15:-15,26,0).applyQuaternion(pose.quaternion);
+          pose.position.x+=p.x+p.vx*f*loose;pose.position.y+=p.y+airborne*loose;
+          pose.position.z+=360+p.vz*f*loose;
+          pose.updateMatrix();studs.setMatrixAt(i*2+k,pose.matrix);
+        }
+      }
+      bricks.instanceMatrix.needsUpdate=studs.instanceMatrix.needsUpdate=true;
+    }
+    function reset(){
+      for(const p of pieces){
+        p.vx=rand(-130,130)+p.x*.24;p.vy=rand(270,535);p.vz=rand(-195,195);p.spin=rand(-5,5);
+      }
+      caps.visible=true;draw(0);
+    }
+    reset();
+    sides.push({group,draw,reset,caps,age:-1,dx:Math.round(Math.sin(n*PI/2)),dz:Math.round(Math.cos(n*PI/2))});
+  }
+  function restore(){for(const s of sides){s.age=-1;s.reset();s.group.visible=true;}}
+  function update(dt){
+    const x=P.pos.x-root.position.x,z=P.pos.z;
+    root.visible=Math.abs(x)<1600 && Math.abs(z)<1800;
+    if(!root.visible)return;
+    for(const s of sides){
+      const normal=x*s.dx+z*s.dz,along=x*s.dz-z*s.dx;
+      const reach=clamp(P.h*.19,4,155);
+      const touching=Math.abs(normal-360)<reach+24 && Math.abs(along)<390+reach;
+      if(s.age<0 && touching){
+        s.age=0;s.caps.visible=false;
+        sfx(140,.7,'triangle',.16,-108);sfx(510,.32,'sine',.08,350);
+        showHulkPulse(P.pos.y,'#ffe663');
+      }
+      if(s.age>=0){
+        if(touching && s.age>=4)s.age=4;
+        else s.age+=dt;
+        s.draw(s.age);
+        if(s.age>5.8){s.age=-1;s.reset();if(Math.abs(normal-360)<800)sfx(690,.24,'sine',.045,330);}
+      }
+    }
+  }
+  function sightline(){
+    if(!root.visible)return;
+    for(const s of sides){
+      const front=(P.pos.x-root.position.x)*s.dx+P.pos.z*s.dz-360;
+      const eye=(camera.position.x-root.position.x)*s.dx+camera.position.z*s.dz-360;
+      s.group.visible=s.age>=0 || front*eye>=0;
+    }
+  }
+  return {update,restore,sightline,sides};
+}
+// A sandy block west of the island. Local +Z faces the promenade.
+function buildReef(){
+  const district=new THREE.Group();world.add(district);
+  district.visible=false;district.position.x=CITY.reef.x;
+  const box=(x,y,z,w,h,d,c)=>mesh(GEO.box,mat(c),district,x,y,z,w,h,d);
+  const oval=(x,y,z,w,h,d,c)=>mesh(GEO.sph,mat(c),district,x,y,z,w,h,d);
+  const pipe=(x,y,z,w,h,c)=>mesh(GEO.cyl,mat(c),district,x,y,z,w,h,w);
+  const rim=new THREE.TorusGeometry(1,.19,8,24);
+  function windowAt(x,y,z,r){
+    mesh(rim,mat('#91c9ed'),district,x,y,z,r,r,r);
+    mesh(GEO.sph,mat('#26ceff',false,{emissive:0x08759f}),district,x,y,z,r*1.7,r*1.7,r*.52);
+    pickupGlow(district,'#54eaff',y,4*r).position.set(x,y,z+.35);
+  }
+  function wall(x,w,h,z,d){
+    const center=CITY.reef.x+x;
+    addSolid(center-w/2,center+w/2,0,h,z-d/2,z+d/2);
+  }
+  box(0,-.48,0,240,1,240,'#ebcb90');
+  box(0,.04,10,85,.05,5,'#edab7e');
+  // Orange diamond tiles, portholes, a bent chimney and green leaf crown.
+  const skin=canvasTex(512,256,g=>{
+    g.fillStyle='#ff9523';g.fillRect(0,0,512,256);
+    for(let i=-1;i<14;i++)for(let j=0;j<10;j++){
+      const x=42*i+(j%2)*21,y=j*28;
+      g.beginPath();g.moveTo(x,y-28);g.lineTo(x+21,y);g.lineTo(x,y+28);g.lineTo(x-21,y);g.closePath();
+      g.strokeStyle='#c65613';g.lineWidth=2;g.stroke();
+      g.fillStyle='#e67417';g.beginPath();g.arc(x,y,5,0,PI*2);g.fill();
+    }
+  });
+  mesh(new THREE.SphereGeometry(.5,24,18),new THREE.MeshPhongMaterial({map:skin}),district,9,6,0,12,16,12);
+  wall(9,10,14,0,10);
+  for(let i=0;i<10;i++){
+    const a=i*PI/5;
+    const leaf=mesh(GEO.cone,mat(i%2?'#20ad5e':'#128056'),district,9+Math.cos(a)*2,15,Math.sin(a)*2,2.8,8,2.8);
+    leaf.rotation.set(Math.sin(a)*.78,0,-Math.cos(a)*.78);
+  }
+  mesh(GEO.cone,mat('#6be146'),district,9,17,0,3.6,9,3.6);
+  box(9,1.8,5.62,3.35,3.6,.92,'#3897c2');oval(9,3.48,5.62,3.35,3.3,.92,'#77dafe');
+  windowAt(6.4,7.7,5.34,1.18);windowAt(12.85,4,4.39,.84);
+  pipe(14.8,10,0,.75,4,'#abc6dc');box(14,8.4,0,2.1,.75,.75,'#abc6dc');
+  // Basalt head with a stepped brow and two glowing round windows.
+  const rock='#244971';
+  box(-6,7,0,8.7,14,8,rock);wall(-6,9,15,0,8);
+  box(-6,13.9,0,10,2,9,'#183450');
+  for(const side of [-1,1]){
+    box(-6+side*4.72,8,0,1,4,3,'#416993');
+    windowAt(-6+side*2,10.4,4.4,1.38);
+    box(-6+side*3,15.3,0,1.4,.8,7,rock);
+  }
+  box(-6,11.95,4.45,8.9,.85,1.3,'#345777');
+  box(-6,8.35,4.9,1.27,5.2,1.85,'#4d7395');
+  box(-6,1.8,4.24,3.4,3.6,.56,'#d58430');oval(-6,3.6,4.24,3.4,3.6,.56,'#ffc34e');
+  oval(-19,0,0,12,12,11,'#924e36');wall(-19,11,5.6,0,10);
+  pipe(-19,6.6,0,.24,2.5,'#efaf35');box(-19,7.5,0,2.9,.2,.27,'#ffc844');
+  // Barrel roof, open entrance, maritime flags and shell sign.
+  const wood='#984a28',cyan='#37baca';
+  for(const side of [-1,1]){
+    box(29+side*5,3,5,6.4,6,.58,cyan);wall(29+side*5,6.4,6,5,.58);
+    box(29+side*8,3,0,.55,6,10,wood);wall(29+side*8,.55,6,0,10);
+    for(const u of [2,5,8])box(29+side*u,3,5.36,.35,6,.45,wood);
+  }
+  box(29,3,-5,16,6,.5,wood);wall(29,16,6,-5,.5);
+  box(29,2,-2,11,1.8,2,'#d47a40');wall(29,11,2.9,-2,2);
+  for(let i=0;i<13;i++){
+    const a=(i+.5)*PI/13;
+    box(29,6+5*Math.sin(a),5*Math.cos(a),16.6,1.34,.52,i%2?'#c5763b':'#e49751').rotation.x=-a;
+  }
+  for(let i=-2;i<=2;i++){
+    const x=29+i*3,y=6.6+i*i*.42;
+    box(x,y,5.55,2.15,2.15,.2,['#f52e45','#ffda33','#2185ed','#f63639','#ffd632'][i+2]).rotation.z=i*.17;
+    box(x,y,5.69,.61,1.92,.12,i===-1?'#171d3c':'#fffbea').rotation.z=i*.17;
+  }
+  harborSign(district,'KRUSTY KRAB',29,9.35,4.5,11,2.3,'#ad3629');
+  pipe(19.5,4,6,.4,8,wood);
+  for(let i=-2;i<=2;i++)oval(19.5+i*.84,8.5-i*i*.27,6,2.5,4,.9,'#ffa9c7').rotation.z=-i*.25;
+  harborSign(district,'המזללה',19.5,8.1,6.6,5.6,1.55,'#c34262');
+  // Local decorations and floating jellyfish.
+  const jellies=[];
+  for(const x of [-25,-13,1,16,39]){
+    const j=new THREE.Group();district.add(j);j.position.set(x,3,7);
+    mesh(GEO.sph,mat('#ff63ce',false,{emissive:0x9f1e6a}),j,0,0,0,2.4,1.7,2.4);
+    for(let i=-1;i<=1;i++)mesh(GEO.cyl,mat('#ffafe9'),j,i*.54,-1,0,.17,1.6,.17);
+    pickupGlow(j,'#ff68df',0,4);
+    jellies.push(j);
+  }
+  return ()=>{
+    district.visible=Math.abs(P.pos.x-CITY.reef.x)<(aerialView?970:340) && Math.abs(P.pos.z)<(aerialView?970:340);
+    if(district.visible)jellies.forEach((j,i)=>{j.position.y=3.2+.7*Math.sin(time*1.6+i);j.rotation.z=.16*Math.sin(time+i);});
+  };
 }
 
 // A reusable breakaway castle. Only two instanced draws for the bricks and studs.
@@ -2918,7 +3125,7 @@ function streamOuterCity(x, z) {
   const keep = new Set();
   for (let dx = -cityChunkRadius; dx <= cityChunkRadius; dx++) {
     for (let dz = -cityChunkRadius; dz <= cityChunkRadius; dz++) {
-      if (!isIslandChunk(ix + dx, iz + dz)) keep.add((ix + dx) + ',' + (iz + dz));
+      if (!isIslandChunk(ix + dx, iz + dz) && !reservedBlock(ix+dx,iz+dz)) keep.add((ix + dx) + ',' + (iz + dz));
     }
   }
   const removed = new Set();
@@ -4216,8 +4423,8 @@ const GROW_SETS = {
   sponge: { sizes:[1,1.35,1.75,8,24,110], titan:'sponge', aura:'#73ffff',
     names:['בובספוג','בובספוג גדול','בובספוג ענק','גדול כמו בית','גבוה מעל העיר','סופר מגה בובספוג'],
     superLabel:'🫧 סופר מגה בובספוג', superToast:'🫧 סופר מגה בובספוג!' },
-  hulk: { sizes: [1.5, 3, 8, 16, 30, 120], names: ['הלק באסטר', 'הלק באסטר גדול', 'הלק באסטר ענק', 'הלק באסטר בגודל בניין', 'סופר הלק באסטר','מגה סופר הלק באסטר'],
-    superLevel:4, titan:'hulk', aura:'#ffab45', superLabel:'⚡ מגה סופר הלק באסטר', superToast:'⚡ מגה סופר הלק באסטר!' },
+  hulk: { sizes: [1.5, 3, 8, 16, 30, 120, 240], titanLevel:5, names: ['הלק באסטר', 'הלק באסטר גדול', 'הלק באסטר ענק', 'הלק באסטר בגודל בניין', 'סופר הלק באסטר','מגה סופר הלק באסטר','הלק באסטר קוסמי'],
+    superLevel:4, titan:'hulk', aura:'#ffab45', superLabel:'הלק באסטר קוסמי ×240', superToast:'הלק באסטר קוסמי ×240!' },
   small: { sizes: [1, 1.35, 1.75] },
   // Hulk keeps growing until he is as big as the city.
   greenHulk: { sizes: [1, 2, 4, 8, 16, 28], names: ['האלק', 'האלק גדול', 'האלק ענק', 'האלק ענק מאוד', 'האלק בגודל בניין', 'סופר האלק'],
@@ -4299,7 +4506,8 @@ function growHulkbuster(direction = 1) {
   }
   if (next > P.grow && !growFits(cfg.sizes[next])) { toast('כאן צפוף מדי לגדול. צאו למקום פתוח! ✨', 3); return; }
   P.growAnim = { from: growSize(), to: cfg.sizes[next], t: 0, level: next, swapped: false };
-  if(cfg.titan && (next===max || P.m.base)) {
+  if(cfg.titan && (next>=(cfg.titanLevel??max) || P.m.base)) {
+    P.growAnim.enlarge=!!P.m.base && next>P.grow;
     P.growAnim.titan=true;
     sfx(next===max?70:480,1.4,'triangle',0.1,next===max?410:-410);
   }
@@ -4428,11 +4636,11 @@ function updateGrow(dt) {
       ease = k*k*(3-2*k);
       const progress=shrinking?1-k:k;
       if(progress>=0.16 && !P.m.base) toggleTitan(true);
-      if(progress<0.16 && P.m.base) {
+      if(!g.enlarge && progress<0.16 && P.m.base) {
         toggleTitan(false);
         if(P.m.isSuper) swapHulkbusterModel(false);
       }
-      if(P.m.base) P.m.assemble(clamp((progress-0.16)/0.84,0,1));
+      if(P.m.base && !g.enlarge) P.m.assemble(clamp((progress-0.16)/0.84,0,1));
       const stage=Math.floor(progress*5);
       if (stage!==g.stage) {
         g.stage=stage;
@@ -4487,7 +4695,7 @@ function updateGrow(dt) {
     }
   }
   if (P.m.heartLight) P.m.heartLight.scale.setScalar(0.28 * (1 + Math.max(0, Math.sin(time * 6)) * 0.18 + Math.max(0, 1 - (time - heartPulseAt) * 2) * 0.6));
-  const auraColor = P.m.isSuper ? '#ffd84a' : (growCfg()?.aura && P.grow === growMax() && !P.growAnim) ? growCfg().aura : null;
+  const auraColor = isHulkbuster() && P.grow===6 ? '#67f7ff' : P.m.isSuper ? '#ffd84a' : (growCfg()?.aura && P.grow === growMax() && !P.growAnim) ? growCfg().aura : null;
   superAura.visible = !!auraColor;
   if (superAura.visible) {
     const sc = growSize();
@@ -4519,7 +4727,7 @@ function refreshGrowButton() {
     return;
   }
   const label = lvl===max ? '⬇️ לחזור לגודל רגיל' : lvl+1===growCfg().superLevel ? '⭐ סופר הלק באסטר' :
-    lvl===max-1 && growCfg().superLabel ? growCfg().superLabel : '⬆️ לגדול';
+    lvl+1===growCfg().titanLevel ? 'מגה סופר ×120' : lvl===max-1 && growCfg().superLabel ? growCfg().superLabel : '⬆️ לגדול';
   b.innerHTML = label
     + `<span id="growDots">${dots}</span>`;
   b.classList.toggle('max', lvl >= max && !P.growAnim);
@@ -4771,6 +4979,7 @@ function readInput() {
       if (edge('back') || (edge('y') && state === 'pick')) onKey('Escape');
     } else if (edge('y')) openPick();
     else if (edge('back')) onKey('KeyH');
+    else if(edge('r3') && freeExplore)nextPlanet();
     else if (edge('r3') && !freeExplore) askBuddy();
     if (edge('start')) onKey('Escape');
     padPrev = gp;
@@ -4807,7 +5016,10 @@ addEventListener('pointermove', e => {
   }else{
     camYaw-=dx*0.006;
     if(chest.active)chest.pitch=clamp(chest.pitch-dy*0.006,-1.54,1.54);
-    else camPitch=clamp(camPitch+dy*0.004,freeExplore?-.54:.08,1.15);
+    else {
+      camPitch=clamp(camPitch+dy*0.004,freeExplore?-.54:.08,1.15);
+      if(skyIndex>=0)leavePlanet();
+    }
   }
   lastCamInput=time;
 });
@@ -5179,7 +5391,7 @@ function createStarlight(){
   const planet=new THREE.Group();group.add(planet);
   const bands=canvasTex(256,256,g=>{
     const grad=g.createLinearGradient(0,0,0,256);
-    ['#342566','#6945c5','#76bcff','#ffd7ad','#f490b9','#7968db','#35206a'].forEach((c,i)=>grad.addColorStop(i/6,c));
+    ['#a68556','#dfb77b','#f4d79f','#ffffd6','#edc887','#c49d78','#906847'].forEach((c,i)=>grad.addColorStop(i/6,c));
     g.fillStyle=grad;g.fillRect(0,0,256,256);
     const rng=cityChunkRandom(21,8);
     for(let i=0;i<56;i++){g.fillStyle=i%2?'#ffffff22':'#251a5426';g.fillRect(0,rng()*256,256,1+rng()*5);}
@@ -5250,7 +5462,9 @@ function updatePlayer(dt) {
     racer.charge=len>0.08?Math.min(1,racer.charge+dt*1.55):0;
   }
   const sonicSpeed=cameraRoom?9:12+(SONIC_FORMS[racer.level].speed-12)*racer.charge;
-  const spd = sonic?sonicSpeed:(hulk ? 8 : c.speed * (P.armor === 1 ? 1.15 : 1)) * Math.min(2.5 + megaAmount()*4, 1 + (big - 1) * 0.1) * (P.flying && c.flyFast ? 1.4 : 1);
+  const inFort=freeExplore && Math.abs(P.pos.x-CITY.fort.x)<690 && Math.abs(P.pos.z)<900;
+  const spd = inFort && big>=120 ? (big>=240?154:114) :
+    sonic?sonicSpeed:(hulk ? 8 : c.speed * (P.armor === 1 ? 1.15 : 1)) * Math.min(2.5 + megaAmount()*4, 1 + (big - 1) * 0.1) * (P.flying && c.flyFast ? 1.4 : 1);
   const locked = harbor.liftTime > 0 || !!P.assembly;
   P.vel.x = locked ? 0 : mx * spd;
   P.vel.z = locked ? 0 : mz * spd;
@@ -5258,7 +5472,7 @@ function updatePlayer(dt) {
   if (moving) { P.yaw = lerpAngle(P.yaw, Math.atan2(mx, mz), Math.min(1, dt * 12)); }
   else if(sonic && racer.flash>0) P.yaw=lerpAngle(P.yaw,camYaw,1-Math.exp(-dt*9));
   // gentle auto-camera behind player while walking
-  if (moving && !sonic && time - lastCamInput > 1.5 && Math.abs(camInput) < 0.01) camYaw = lerpAngle(camYaw, P.yaw + PI, dt * 0.8 * len);
+  if (moving && !sonic && !inFort && time - lastCamInput > 1.5 && Math.abs(camInput) < 0.01) camYaw = lerpAngle(camYaw, P.yaw + PI, dt * 0.8 * len);
   if (!locked && pressed('jump')) {
     if (P.onGround) {
       P.vel.y = (hulk ? 12.5 : c.jump) * Math.min(3.5, 1 + (big - 1) * 0.2);
@@ -5352,7 +5566,7 @@ function updatePlayer(dt) {
   if (!hint && growsWithG() && !P.growAnim && P.grow < growMax()) hint = `לחצו ${growName()} כדי לגדול ⬆️`;
   if (!hint && c.growX && !P.growAnim && !P.m.base) hint = P.grow >= growMax() ? `לחצו ${actName()} כדי לחזור לגודל רגיל` : `לחצו ${actName()} כדי לגדול ⬆️`;
   if(cosmic.ready) {
-    if(!touchMode && cosmic.time>=3.6)hint=`✨ ${actName()} לייזר לחלל`;
+    if(!touchMode && cosmic.time>=3.6)hint=(hulk && P.grow===5 ? growName()+' לגדול פי שניים  |  ' : '')+actName()+' לייזר לחלל';
     else hint='';
   } else if (!hint && (c.suit || c.shift)) hint = `לחצו ${actName()} כדי ${transformAction()}`;
   if (!hint && c.heartPulse) hint = `לחצו ${actName()} לדופק לב משמח 💗`;
@@ -5375,6 +5589,7 @@ function updatePlayer(dt) {
   if(freeExplore){
     const landed=!startedGrounded && P.onGround && incomingY < -6;
     plazaFort.update(dt,landed);
+    citadel.update(dt);
     if(landed){
       impactLife=0.32;
       impactGlow.position.copy(P.pos);
@@ -5519,7 +5734,7 @@ function updateWorld(dt) {
     c.position.x += dt * (c.userData.speed || 1.5);
     // Clouds step aside around a giant hero and the camera, so the view stays clear.
     const clearR = 14 + P.r * 3;
-    const inSightline=atDeck && c.position.z<65 && Math.abs(c.position.x-74)<85;
+    const inSightline=atDeck && (skyIndex>=0 || (c.position.z<65 && Math.abs(c.position.x-74)<85));
     c.visible = !inSightline && !(growSize() >= 4 && (Math.hypot(c.position.x - P.pos.x, c.position.z - P.pos.z) < clearR ||
       Math.hypot(c.position.x - camera.position.x, c.position.z - camera.position.z) < clearR));
     // Clouds wrap around the player so the sky is never empty, even far out in the city.
@@ -5629,11 +5844,39 @@ function updateCutawayWalls(room) {
 function megaAmount() {
   const cfg=growCfg();
   if (!cfg?.titan && !P.c.resize) return 0;
-  const last=cfg.sizes.length-1, start=cfg.sizes[last-1];
+  const last=cfg.titanLevel??(cfg.sizes.length-1), start=cfg.sizes[last-1];
   return clamp((growSize()-start)/(cfg.sizes[last]-start),0,1);
 }
 // A camera-centred dome keeps the sunrise at a fixed compass bearing.
 const dawnHaze = new THREE.Color(sunset?'#ffa177':'#ffdeb9');
+// Order from the Sun. Apparent sizes and angles are chosen for the game.
+const solar=[
+  ['כוכב חמה','Mercury',180,400,10,'#e4ded3','#98918b','#3e3a43'],
+  ['נוגה','Venus',390,416,15,'#fffbd0','#e9bb65','#8d512b'],
+  ['כדור הארץ','Earth',1465,406,17,'#c3f8ff','#278bd8','#0c2363'],
+  ['מאדים','Mars',1515,380,11,'#ffd0a5','#cf542b','#702621'],
+  ['צדק','Jupiter',745,404,28,'#fff2cf','#e1ae88','#724737'],
+  ['שבתאי','Saturn',1573,417,17,'#fffad9','#edbb76','#79536a'],
+  ['אורנוס','Uranus',1060,396,19,'#edffff','#82d8db','#438995'],
+  ['נפטון','Neptune',1900,408,18,'#8bd9ff','#2866d6','#13246b']
+];
+let skyIndex=-1;
+const inObservatory=()=>freeExplore && P.pos.distanceToSquared(deckCenter)<64 && !giantWalk();
+function leavePlanet(){
+  skyIndex=-1;
+  $('planetTrip').textContent='סיור בין כוכבי הלכת · V / R3';
+}
+function nextPlanet(){
+  if(!inObservatory())return;
+  skyIndex=(skyIndex+1)%solar.length;
+  const [name,en,u,v]=solar[skyIndex];
+  camYaw=(u-1536)*2*PI/2048;
+  camPitch=.19-(512-v)*PI/1024;
+  lastCamInput=time;
+  $('planetTrip').textContent=(skyIndex+1)+' / 8 · '+name+' · '+en+'  |  הבא';
+  sfx(360+skyIndex*52,.24,'sine',.05,140);
+}
+
 function makeMorningSky() {
   const texture=canvasTex(2048,1024,(g,w,h)=>{
     const gradient=g.createLinearGradient(0,230,0,513);
@@ -5666,7 +5909,8 @@ function makeMorningSky() {
       }
     }
     g.globalAlpha=1;
-    function planet(px,py,r,light,mid,shade,rings){
+    function planet(px,py,r,light,mid,shade,id){
+      const rings=id===5;
       g.save();g.translate(px,py);
       g.scale(1/Math.cos((512-py)*PI/1024),1);
       g.rotate(-.29);
@@ -5684,26 +5928,43 @@ function makeMorningSky() {
       const body=g.createRadialGradient(-.48*r,-.55*r,0,-.3*r,-.4*r,r*1.42);
       body.addColorStop(0,light);body.addColorStop(.55,mid);body.addColorStop(1,shade);
       g.fillStyle=body;g.fillRect(-r,-r,2*r,2*r);
-      for(let i=-4;i<=4;i++){
-        g.beginPath();g.ellipse(0,(i/5-.22)*r,1.38*r,.24*r,0,0,PI);
-        g.lineWidth=r*(.03+stars()*.105);g.strokeStyle=i%2?'#ffffff48':'#4f24552b';g.stroke();
+      const oval=(x,y,w,h,c,angle=0)=>{
+        g.fillStyle=c;g.beginPath();g.ellipse(x*r,y*r,w*r,h*r,angle,0,2*PI);g.fill();
+      };
+      if(id===0){
+        for(let i=0;i<32;i++){
+          const u=stars()*2-1,v=stars()*2-1,d=.04+stars()*.13;
+          oval(u,v,d,d,'#f5ebcf66');oval(u+.02,v-.03,d,d,'#27203066');
+        }
+      }else if(id===2){
+        for(const [x,y,w,h,a] of [[-.48,-.43,.38,.21,.1],[-.34,-.12,.17,.32,-.6],[-.18,.38,.19,.41,.35],[.56,-.4,.48,.23,.2],[.48,.09,.24,.39,-.22]]){
+          oval(x,y,w,h,'#67ba62',a);
+        }
+        oval(0,-.94,.56,.11,'#fff');
+        for(const y of [-.6,-.21,.38])oval(.06,y,.84,.05,'#ffffff9e',-.12);
+      }else if(id===3){
+        oval(-.2,.14,.57,.17,'#832e247d',.27);oval(.52,-.15,.24,.15,'#82231b9a');
+        oval(0,-.94,.53,.12,'#ffe9dc');
+      }else{
+        for(let i=-5;i<=5;i++){
+          const bands=id===4?['#8e462cb0','#fff3cfad','#d7794a99']:id===1?['#fff6cb75','#c67e3b5e']:['#ffffff38','#4631511d'];
+          g.beginPath();g.ellipse(0,(i/5-.22)*r,1.38*r,.24*r,0,0,PI);
+          g.lineWidth=r*(.05+stars()*.12);g.strokeStyle=bands[(i+6)%bands.length];g.stroke();
+        }
+        if(id===4){oval(.31,.28,.29,.155,'#ffe0b7');oval(.31,.28,.23,.119,'#bb4729');}
+        if(id===7)oval(-.38,.18,.24,.096,'#153595');
       }
       g.restore();
       if(rings)band(0);
       g.restore();
     }
-    planet(1573,417,17,'#fffad9','#ffb876','#6d4478',true);
-    planet(1465,406,15,'#e9ffff','#65e0ef','#344aab',false);
-    planet(1515,387,7,'#fff9cf','#ff997b','#a94a69',false);
-    planet(532,429,23,'#fcf5ff','#a98cf5','#3e3e9c',true);
-    planet(972,426,21,'#fff9ca','#e88b6c','#782973',false);
-    planet(210,392,19,'#c7ffff','#5ad6e8','#22265a',false);
+    solar.forEach(([name,en,x,y,r,light,mid,shade],id)=>planet(x,y,r,light,mid,shade,id));
     // Wind-stretched clouds with warm light underneath.
     for(let i=0;i<64;i++){
       const cx=60+random()*(w-120),cy=354+random()*137;
       const span=10+random()*44;
       if(Math.abs(cx-x)<span+18 && Math.abs(cy-y)<21)continue;
-      if(Math.abs(cx-1536)<150 && cy<445)continue;
+      if(solar.some(([, ,u,v,r])=>Math.abs(cx-u)<span+2*r && Math.abs(cy-v)<r+10))continue;
       const tint=g.createLinearGradient(0,cy-6,0,cy+4);
       tint.addColorStop(0,'#fff9eb38');tint.addColorStop(0.63,'#fff3de86');tint.addColorStop(1,'#ffb89b55');
       g.fillStyle=tint;g.beginPath();
@@ -5782,7 +6043,7 @@ function makePanorama() {
     for(let dx=-radius;dx<=radius;dx++)for(let dz=-radius;dz<=radius;dz++){
       if(dx*dx+dz*dz>(radius+1)**2)continue;
       const ix=cityChunkX+dx,iz=cityChunkZ+dz,key=ix+','+iz;
-      if(isIslandChunk(ix,iz)||(!aerialView && cityChunks.has(key)))continue;
+      if(isIslandChunk(ix,iz)||reservedBlock(ix,iz)||(!aerialView && cityChunks.has(key)))continue;
       keep.add(key);
       if(!cache.has(key)) cache.set(key,buildCityChunk(ix,iz,true));
       const plan=cache.get(key),x=ix*CITY_CHUNK,z=iz*CITY_CHUNK;
@@ -5835,6 +6096,9 @@ function updateCamera(dt) {
     scene.background.copy(islandSky).lerp(shoreColor,clamp((-P.pos.x-23)/37,0,1));
     scene.fog.color.copy(scene.background);
   }
+  if(skyIndex>=0 && (!inObservatory() || Math.abs(camInput)>.01 || Math.abs(camPitchInput)>.01)){
+    leavePlanet();
+  }
   if (Math.abs(camInput) > 0.01) { camYaw += camInput * dt * 2.2; lastCamInput = time; }
   if (Math.abs(camPitchInput) > 0.01) { camPitch = clamp(camPitch + camPitchInput * dt * 1.4, freeExplore?-.54:.08, 1.15); lastCamInput = time; }
   const room = giantWalk() ? null : TOWER.room || STARK_TOWER.room || indoorRooms.find(room => room.inside) || null;
@@ -5856,6 +6120,10 @@ function updateCamera(dt) {
     indoorTarget.x = THREE.MathUtils.lerp(indoorTarget.x, room.x, blend);
     indoorTarget.y = THREE.MathUtils.lerp(indoorTarget.y, room.y + 1.15, blend);
     indoorTarget.z = THREE.MathUtils.lerp(indoorTarget.z, room.z, blend);
+  }
+  if(freeExplore && !giantWalk() && Math.abs(P.pos.x-CITY.reef.x)<65 && Math.abs(P.pos.z)<75){
+    const weight=1-THREE.MathUtils.smoothstep(Math.abs(P.pos.z-29),4,25);
+    indoorTarget.y+=weight*camDist*.23;
   }
   const dash=racer.velocity/95;
   if(P.c.id==='sonic' && !room){
@@ -5879,7 +6147,10 @@ function updateCamera(dt) {
   const framing = clamp((0.74+(growCfg()?.titan?0.09*mega:0))/camera.aspect,1,2.8);
   const fit = (P.c.resize || growCfg()?.titan) ? clamp((growSize()-2)/14,0,1) : 0;
   const zoom = THREE.MathUtils.lerp(camZoom,framing*clamp(camZoom,0.95,1.25),fit);
-  const d = THREE.MathUtils.lerp(camDist*zoom*(1+dash*0.45+cosmic.pose*(portrait?0.25:0.22)), wideDistance, indoorView);
+  const reefView=freeExplore && !giantWalk() ? 1-THREE.MathUtils.smoothstep(
+    Math.hypot(P.pos.x-CITY.reef.x,P.pos.z-CITY.reef.z),2,21) : 0;
+  const extra=reefView*Math.max(0,Math.min(100,39/camera.aspect)-camDist*zoom);
+  const d = THREE.MathUtils.lerp((camDist*zoom+extra)*(1+dash*0.45+cosmic.pose*(portrait?0.25:0.22)), wideDistance, indoorView);
   let radius=0;
   if(freeExplore){
     aerialView = d > (aerialView ? 112 : 135);
@@ -5901,7 +6172,7 @@ function updateCamera(dt) {
       camera.updateProjectionMatrix();
     }
   }
-  const fov = THREE.MathUtils.lerp((portrait ? 64 : 58)+dash*13+speedView*4, portrait ? 72 : 64, indoorView);
+  const fov = skyIndex>=0 ? 39 : THREE.MathUtils.lerp((portrait ? 64 : 58)+dash*13+speedView*4, portrait ? 72 : 64, indoorView);
   if (Math.abs(camera.fov - fov) > 0.025) { camera.fov = fov; camera.updateProjectionMatrix(); }
   camera.position.set(camTarget.x + Math.sin(camYaw) * Math.cos(pitch) * d, camTarget.y + Math.sin(pitch) * d, camTarget.z + Math.cos(camYaw) * Math.cos(pitch) * d);
   if (camera.position.y < 0.6) camera.position.y = 0.6;
@@ -5921,6 +6192,10 @@ function updateCamera(dt) {
     chest.effect.update(d);
   }
   panorama?.update(mega,dt,radius);
+  if(freeExplore){
+    citadel.sightline(); updateReef();
+    $('planetTrip').classList.toggle('hidden',!inObservatory());
+  }
   camera.updateMatrixWorld();
   roomFill.intensity = indoorView * 0.26;
   updateCutawayWalls(room);
@@ -5930,7 +6205,7 @@ function updateCamera(dt) {
 // ---------------------------------------------------------------- minimap
 const mini = $('mini');
 const explorePlaces = [
-  CITY.castle, CITY.deck,
+  CITY.fort, CITY.reef, CITY.castle, CITY.deck,
   { name: 'פארק הענקים', x: 0, z: 30, yaw: 0, color: '#ffd163' },
   { name: 'המזללה של קראב', x: -58, z: 36, yaw: PI, color: '#ff8e82' },
   { name: 'אחו המדוזות', x: -87, z: 28, yaw: PI, color: '#c69cff' },
@@ -5951,6 +6226,15 @@ function drawPlayerMapArrow(ctx, x, z) {
   ctx.restore();
 }
 function drawOuterMini(ctx) {
+  if(Math.abs(P.pos.x-CITY.fort.x)<690 && Math.abs(P.pos.z)<900){
+    ctx.fillStyle='#29574a';ctx.fillRect(0,0,150,150);
+    ctx.strokeStyle='#ffd86b';ctx.lineWidth=5;
+    citadel.sides.forEach((s,i)=>{
+      ctx.save();ctx.translate(75,75);ctx.rotate(-i*PI/2);
+      ctx.globalAlpha=s.age<0?1:.2;ctx.fillStyle='#ffd86b';ctx.fillRect(-29,26,58,5);ctx.restore();
+    });
+    drawPlayerMapArrow(ctx,75+(P.pos.x-CITY.fort.x)*.078,75+P.pos.z*.078);return;
+  }
   const scale = 150 / 108;
   const x = value => 75 + (value - P.pos.x) * scale;
   const z = value => 75 + (value - P.pos.z) * scale;
@@ -6092,14 +6376,26 @@ function openExploreMap() {
 }
 function travelToPlace(place) {
   const {x,y=0,z,yaw,pitch}=place;
-  if(place===CITY.castle || place===CITY.deck){
+  leavePlanet();
+  if(place===CITY.fort){
+    const prior=P.c.id==='hulk' && P.grow===6 ? 6 : 5;
+    if(P.c.id!=='hulk' || !P.m.base || P.growAnim || P.grow!==prior){
+      pickSel=CHARS.findIndex(c=>c.id==='hulk');
+      setCharacter(pickSel,true);
+      swapHulkbusterModel(true);toggleTitan(true);P.m.assemble(1);
+      P.grow=prior;applyGrowScale(GROW_SETS.hulk.sizes[prior]);refreshPlayerArmor();
+    }
+    citadel.restore();camPitch=pitch;camZoom=1;
+    toastT=0;
+  }
+  if(place===CITY.castle || place===CITY.deck || place===CITY.reef){
     // A giant cannot stand on a roof, and would instantly flatten the castle.
     if(P.grow || P.growAnim){
       resetGrow();applyBaseGrow();updateCamDist();refreshPlayerArmor();
     }
     if(place===CITY.castle)plazaFort.restore();
     speedView=0;
-    camPitch=pitch;camZoom=place===CITY.deck && camera.aspect<.8 ? 1.24 : 1;
+    camPitch=pitch;camZoom=place===CITY.deck && camera.aspect<.8 ? 1.24 : place===CITY.reef?1.35:1;
   }
   clearAssembly();
   clearWebZip();
@@ -6119,6 +6415,7 @@ function travelToPlace(place) {
   setHint('');
   streamOuterCity(x, z);
   if (P.c.suit || P.c.shift) refreshPlayerArmor();
+  if(place===CITY.fort)toast('רוצו ישר דרך החומות!',3);
   if(place===CITY.deck || place===CITY.castle) {
     buddySay(place===CITY.deck?'חפשו את כוכב הלכת עם הטבעות!':'רוצו ישר לתוך הטירה!',3);
   }
@@ -6128,8 +6425,9 @@ function configureFreeExplore() {
   document.body.classList.add('free-explore');
   document.title = $('menuTitle').textContent = 'טיול חופשי בעיר';
   $('exploreIntro').classList.remove('hidden');
+  $('planetTrip').onclick=nextPlanet;
   $('dawnTrips').classList.remove('hidden');
-  for(const [id,place] of [['castleTrip',CITY.castle],['skyTrip',CITY.deck]]){
+  for(const [id,place] of [['giantTrip',CITY.fort],['reefTrip',CITY.reef],['castleTrip',CITY.castle],['skyTrip',CITY.deck]]){
     $(id).classList.add('focusable');
     $(id).onclick=()=>{initAudio();startPlay(place);};
   }
@@ -6152,7 +6450,7 @@ function configureFreeExplore() {
   }
 }
 function startPlay(destination) {
-  const trip=destination===CITY.deck || destination===CITY.castle ? destination : null;
+  const trip=[CITY.deck,CITY.castle,CITY.reef,CITY.fort].includes(destination)?destination:null;
   if (!started || pickSel !== P.ci || !P.m) setCharacter(pickSel, started);
   if (!started) {
     started = true;
@@ -6166,12 +6464,12 @@ function startPlay(destination) {
       camYaw = Math.atan2(P.pos.x - BUD.step.x, P.pos.z - BUD.step.z);
       P.yaw = camYaw + PI;
     }
-    buddySay(trip===CITY.deck?'הביטו מעל המגדלים וחפשו כוכב לכת עם טבעות!':
+    buddySay(trip===CITY.fort?'רוצו דרך הטירה!':trip===CITY.reef?'ברוכים הבאים לרחוב האננס!':trip===CITY.deck?'הביטו מעל המגדלים וחפשו כוכב לכת עם טבעות!':
       freeExplore ? (!trip && P.c.id==='sonic'?'בכיכר טיימס מחכה לכם טירת קוביות!':'רוצו ישר לתוך טירת הקוביות ותראו איך היא נבנית מחדש!')
       : BUD.target ? BUDDY_INVITATION
         : BUD.guide ? 'איזה צוות! אספנו את כל האוצרות! 🎉' : 'אפשר להפעיל את ההדרכה בכל רגע.', 4.5);
   }
-  show('play'); saveSoon();
+  show('play'); refreshPlayerArmor(); saveSoon();
 }
 function showWin() { $('winStats').textContent = `אספת ${S.studs.toLocaleString('he-IL')} מטבעות לגו ועזרת לשני הענקים!`; show('win'); fanfare(); }
 function onKey(code) {
@@ -6182,6 +6480,7 @@ function onKey(code) {
       if (!freeExplore) $('pauseStats').innerHTML = `⭐ לבני זהב: ${S.gold.size}/13<br>🔴 ${S.setCount.coin}/20 • 🎈 ${S.setCount.balloon}/15 • 🐚 ${S.setCount.shell}/12<br>🫧 פניני הרובע: ${pearlTotal()}/3 • 💎 זכוכית ים: ${$('glassN').textContent}/18<br>🎟️ גלויות מהאי: ${countPostcards()} מתוך ${postcardIds.length}<br>מטבעות: ${S.studs.toLocaleString('he-IL')}<br>חלקים אדומים: ${S.redGiven}/5 • ירוקים: ${S.greenGiven}/5`;
       show('pause');
     }
+    if (code === 'KeyV')nextPlanet();
     if (code === 'KeyC') openPick();
     if (code === 'KeyH') freeExplore ? openExploreMap() : toggleBuddyGuide();
     if (code === 'KeyG' && !freeExplore && !canGrow()) askBuddy();
@@ -6252,6 +6551,8 @@ const requestedForm = Math.max(0,['normal','super','hyper'].indexOf(new URLSearc
 if (freeExplore && ['venom','sponge','hulk','patrick','sonic'].includes(requestedHero))
   P.ci = CHARS.findIndex(c => c.id === requestedHero);
 buildWorld();
+const citadel=freeExplore?makeCitadel():null;
+const updateReef=freeExplore?buildReef():null;
 const plazaFort=freeExplore ? makePlazaFort() : null;
 const impactGlow=freeExplore ? pickupGlow(world,'#ffbd54',0,1) : null;
 let impactLife=0;
@@ -6318,7 +6619,7 @@ function frame(now) {
 }
 show('menu');
 const destinationKey=new URLSearchParams(location.search).get('place');
-if(freeExplore && ['castle','deck'].includes(destinationKey))startPlay(CITY[destinationKey]);
+if(freeExplore && ['castle','deck','fort','reef'].includes(destinationKey))startPlay(CITY[destinationKey]);
 requestAnimationFrame(frame);
 </script>
 </body>
