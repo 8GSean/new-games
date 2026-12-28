@@ -1254,13 +1254,25 @@ function buildGodzilla(){
     orb(anchor,hide,0,0,-.18,w,w,.68+w*.3);
     if(i<10)mesh(ridge,plates,anchor,0,w*.4,-.2,w*.36,w*.36,w*.36).rotation.x=1.18;
   }
+  // The tail can extend beyond the city fog at 300×. Keep its materials
+  // separate so the skyline can still fade normally behind the player.
+  const skins=kaijuParts.skins ||= new Map();
+  root.traverse(part=>{
+    if(!part.isMesh)return;
+    const source=part.material;
+    if(!skins.has(source)){
+      const skin=source.clone();skin.fog=false;skins.set(source,skin);
+    }
+    part.material=skins.get(source);
+  });
+  const dorsal=skins.get(plates);
   function motion(pose,t,cheer){
     const pulse=P.growAnim?Math.sin(P.growAnim.t*PI):0;
     const call=Math.max(pulse,cheer?.8:0);
     head.rotation.x=-.08-.69*call+.045*Math.sin(t*2);
     head.rotation.y=.15*Math.sin(t*1.45);
     jaw.rotation.x=.09+.49*call+.035*Math.sin(t*2.4);
-    plates.emissiveIntensity=.25+.14*Math.sin(3*t)+1.6*call+.6*megaAmount();
+    dorsal.emissiveIntensity=.25+.14*Math.sin(3*t)+1.6*call+.6*megaAmount();
     body.rotation.x*=.38;
     body.rotation.z*=.45;
     legs.forEach((leg,i)=>{
@@ -6300,7 +6312,8 @@ function updateCamera(dt) {
     radius=Math.ceil(range/CITY_CHUNK)+1;
     if(d<16)radius=0;
     if(radius && !panorama)panorama=makePanorama();
-    const far=cosmic.pose>0?Math.max(2500,d*5):Math.max(500,Math.ceil((d+range+170)/250)*250);
+    const depth=P.c.id==='godzilla'?Math.max(range,1.6*P.h):range;
+    const far=cosmic.pose>0?Math.max(2500,d*5):Math.max(500,Math.ceil((d+depth+170)/250)*250);
     // At 120x, the 0.018 gap between street and grass is smaller than
     // one depth-buffer step with a 0.1 near plane. Scale precision with distance.
     const near=0.1+Math.max(0,d-35)*0.055;
