@@ -278,6 +278,7 @@
   <p id="exploreIntro" class="hidden">רוצו לתוך טירת הקוביות או צפו בכוכבים ובמגדלים מהמצפה.</p>
   <div class="row"><button class="btn focusable" id="bStart">התחל לשחק</button></div>
   <div class="row hidden" id="dawnTrips">
+    <button class="btn green" id="monsterTrip">גודזילה</button>
     <button class="btn blue" id="giantTrip">טירת הענקים</button>
     <button class="btn blue" id="reefTrip">רחוב האננס</button>
     <button class="btn blue" id="castleTrip">לטירת הקוביות</button>
@@ -1161,6 +1162,120 @@ function buildVenom() {
 }
 
 let tonyFace;
+// Connected body rings, an articulated tail and three staggered rows of
+// irregular plates keep the silhouette readable from the chase camera.
+let kaijuParts;
+function makeKaijuParts(){
+  const scales=canvasTex(256,256,g=>{
+    const rng=cityChunkRandom(77,48);
+    g.fillStyle='#1b2431';g.fillRect(0,0,256,256);
+    for(let j=-1;j<=32;j++)for(let i=-1;i<=32;i++){
+      const x=i*8+(j%2)*4,y=j*8;
+      const shade=48+Math.floor(rng()*24);
+      g.fillStyle='rgb('+shade+','+(shade+15)+','+(shade+23)+')';
+      g.beginPath();g.ellipse(x,y,3.9,4.8,.22,0,2*PI);g.fill();
+      g.fillStyle='#9bb6bd6b';g.fillRect(x-2,y-3,3,1);
+    }
+  });
+  scales.wrapS=scales.wrapT=THREE.RepeatWrapping;
+  const hide=new THREE.MeshPhongMaterial({map:scales,shininess:12,specular:0x475c68});
+  const contour=new THREE.Shape();
+  const points=[[0,-.45],[.35,-.4],[.5,-.72],[.57,-.38],[.94,-.65],[.83,-.21],[1.32,-.18],[.78,.08],[.92,.34],[.51,.22],[.39,.56],[.29,.31],[0,.42]];
+  points.forEach(([out,up],i)=>i?contour.lineTo(-out,up):contour.moveTo(-out,up));
+  contour.closePath();
+  const ridge=new THREE.ExtrudeGeometry(contour,{depth:.12,bevelThickness:.045,bevelSize:.03,bevelSegments:1});
+  ridge.translate(0,0,-.06);ridge.rotateY(-PI/2);
+  const verts=[],uv=[],idx=[];
+  const profile=[[.86,.25,.33,-.06],[1.12,.68,.64,-.1],[1.7,.89,.85,-.04],[2.19,.84,.85,.03],[2.72,.78,.78,.13],[3.04,.72,.7,.21],[3.33,.53,.57,.28],[3.72,.42,.5,.45],[4.03,.36,.42,.54],[4.27,.26,.26,.58]];
+  profile.forEach(([y,w,d,z],j)=>{
+    for(let i=0;i<=24;i++){
+      const a=i*PI/12,k=j*25+i;
+      verts.push(w*Math.sin(a),y,z+d*Math.cos(a));uv.push(i/12,j/6);
+      if(i&&j)idx.push(k-26,k-25,k,k-26,k,k-1);
+    }
+  });
+  const torso=new THREE.BufferGeometry();
+  torso.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+  torso.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  torso.setIndex(idx);torso.computeVertexNormals();
+  return {hide,ridge,torso,plates:mat('#7792ae',false,{emissive:0x19cfff,emissiveIntensity:.3,shininess:55})};
+}
+function buildGodzilla(){
+  const {hide,ridge,torso,plates}=kaijuParts ||= makeKaijuParts();
+  const root=new THREE.Group(),arms=[],legs=[],tail=[];
+  function joint(parent,x,y,z){
+    const node=new THREE.Group();node.position.set(x,y,z);parent.add(node);return node;
+  }
+  const body=joint(root,0,0,0),head=joint(body,0,4.04,.59);
+  const horn=mat('#eddfb7'),belly=mat('#776f64'),dark=mat('#152033');
+  const orb=(p,m,...a)=>mesh(GEO.sph,m,p,...a);
+  mesh(torso,hide,body);
+  for(let i=0;i<9;i++){
+    const t=i/8;
+    orb(body,belly,0,1.38+t*1.7,.59+.2*Math.sin(t*2)+.07*t,1.05-.44*t,.32,.36);
+  }
+  orb(head,hide,0,.08,.12,.97,.77,1.13);
+  orb(head,hide,0,.08,.65,.8,.44,.82);
+  const jaw=joint(head,0,-.11,.16);
+  orb(jaw,hide,0,-.105,.42,.76,.28,.89);
+  orb(jaw,mat('#b14b56'),0,.012,.48,.58,.09,.66);
+  for(const s of [-1,1]){
+    orb(head,mat('#ffcb36',false,{emissive:0xff7900}),s*.384,.145,.47,.15,.115,.17);
+    orb(head,dark,s*.415,.15,.524,.062,.092,.066);
+    orb(head,hide,s*.329,.255,.42,.33,.21,.64).rotation.x=.24;
+    orb(head,dark,s*.18,.155,.987,.1,.08,.09);
+    for(let i=0;i<5;i++){
+      mesh(GEO.cone,horn,head,s*(.31-i*.022),-.106,.49+i*.115,.082,.16,.09).rotation.x=PI;
+    }
+    const leg=joint(body,s*.55,1.48,-.02);legs.push(leg);
+    orb(leg,hide,s*.1,-.27,0,.96,1.38,1.16).rotation.x=-.2;
+    orb(leg,hide,s*.14,-.89,-.01,.71,1.02,.79);
+    orb(leg,hide,s*.15,-1.28,.19,.82,.45,1.09);
+    const arm=joint(body,s*.71,2.99,.19);arms.push(arm);
+    orb(arm,hide,s*.12,-.22,0,.57,.84,.6).rotation.z=s*.27;
+    orb(arm,hide,s*.26,-.61,.2,.44,.74,.46).rotation.x=-.79;
+    orb(arm,hide,s*.27,-.81,.48,.42,.36,.42);
+    for(let i=-1;i<=1;i++){
+      mesh(GEO.cone,horn,leg,s*.15+i*.23,-1.35,.7,.21,.42,.23).rotation.x=1.64;
+      mesh(GEO.cone,horn,arm,s*.27+i*.12,-.96,.59,.1,.33,.12).rotation.x=2.64;
+    }
+  }
+  for(const [i,[y,z,size]] of [[1.36,-.68,.57],[1.77,-.78,.8],[2.23,-.71,1],[2.73,-.58,.88],[3.13,-.4,.7],[3.48,-.18,.56],[3.8,.04,.42],[4.1,.19,.3]].entries()){
+    for(const s of [-1,0,1]){
+      const f=size*(s?.56:1);
+      const spine=mesh(ridge,plates,body,s*.42*size,y+(s?.12:0),z+(s?.14:0),f,f,f);
+      spine.rotation.set(.45+i*.055,-s*.64,0);
+    }
+  }
+  let anchor=body;
+  for(let i=0;i<13;i++){
+    const t=i/13,w=1.17*(1-t)+.045;
+    anchor=joint(anchor,0,i?0:1.36,i?-.39:-.45);tail.push(anchor);
+    orb(anchor,hide,0,0,-.18,w,w,.68+w*.3);
+    if(i<10)mesh(ridge,plates,anchor,0,w*.4,-.2,w*.36,w*.36,w*.36).rotation.x=1.18;
+  }
+  function motion(pose,t,cheer){
+    const pulse=P.growAnim?Math.sin(P.growAnim.t*PI):0;
+    const call=Math.max(pulse,cheer?.8:0);
+    head.rotation.x=-.08-.69*call+.045*Math.sin(t*2);
+    head.rotation.y=.15*Math.sin(t*1.45);
+    jaw.rotation.x=.09+.49*call+.035*Math.sin(t*2.4);
+    plates.emissiveIntensity=.25+.14*Math.sin(3*t)+1.6*call+.6*megaAmount();
+    body.rotation.x*=.38;
+    body.rotation.z*=.45;
+    legs.forEach((leg,i)=>{
+      leg.rotation.x*=.65;
+      leg.position.y=1.48+Math.max(0,Math.cos(pose.phase)*(i?1:-1))*.16*pose.gait;
+      arms[i].rotation.x=arms[i].rotation.x*.4-.27-.36*call;
+    });
+    tail.forEach((bone,i)=>{
+      bone.rotation.y=(.093+.078*pose.gait)*Math.sin(t*2.2-i*.34)+.063;
+      bone.rotation.x=i===0?-.28-body.rotation.x:i<4?-.025:.058;
+    });
+  }
+  return {root,body,head,arms,legs,reveal:1,motion:'heavy',h:4.52,r:1.02,titanMotion:motion};
+}
+
 const CHARS = [
   { id: 'sponge', name: 'בובספוג', speed: 9, jump: 13, dbl: true, float: true, growX: true, pow: '🫧 ריחוף וסופר מגה בובספוג', build: buildSponge },
   { id: 'krabs', name: 'מר קראב', speed: 8.5, jump: 12.5, magnet: 3.2, growX: true, pow: '🧲 מושך מטבעות מרחוק', build: buildKrabs },
@@ -1183,6 +1298,7 @@ if (freeExplore) CHARS.push(
   { id:'venom', name:'ונום', speed:10, jump:14, dbl:true, strong:true, resize:true,
     pow:'מגה ונום פי 60 • קפיצה כפולה', build:buildVenom },
   { id:'sonic',name:'סוניק',speed:25,jump:15,dbl:true,pow:'⚡ סופר סוניק והיפר סוניק',build:buildSonic },
+  { id:'godzilla',name:'גודזילה',speed:9,jump:14,strong:true,resize:true,pow:'גדילה עד פי 300 ושאגה',build:buildGodzilla },
 );
 const TONY_SUIT = iron({ motion: 'agile', legs: '#b3121b', feet: '#d4a017', hips: '#d4a017', torso: '#b3121b', arms: '#b3121b', hands: '#d4a017', headColor: '#b3121b', gold: '#d4a017' });
 
@@ -4415,6 +4531,9 @@ const canPushHeavy = () => P.c.strong || isHulkbuster();
 // Each press makes the Hulkbuster bigger; the last size is the golden Super Hulkbuster.
 // Hulkbuster grows to a real giant; the Green Giant, Mr. Krabs, Patrick and SpongeBob grow a little with X.
 const GROW_SETS = {
+  godzilla:{sizes:[1,3,10,30,120,300],titanLevel:4,aura:'#42dbff',
+    names:['גודזילה','גודזילה ×3','גודזילה ×10','גודזילה ×30','מגה גודזילה ×120','גודזילה קוסמית ×300'],
+    superToast:'גודזילה קוסמית פי 300!'},
   patrick: { sizes:[1,1.35,1.75,8,24,110], titan:'patrick', aura:'#ff87be',
     names:['פטריק','פטריק גדול','פטריק ענק','פטריק בגובה בית','פטריק מעל העיר','פטריק החזק'],
     superLabel:'💪 פטריק החזק', superToast:'💪 פטריק החזק!' },
@@ -4502,10 +4621,16 @@ function growHulkbuster(direction = 1) {
   const next = P.c.resize ? clamp(P.grow + direction, 0, max) : P.grow >= max ? 0 : P.grow + 1;
   if (next === P.grow) return;
   if (P.c.resize && next < P.grow && giantWalk() && !growFits(cfg.sizes[next])) {
-    toast('עברו למקום פתוח כדי להקטין את ונום', 2); return;
+    toast('עברו למקום פתוח כדי להקטין את הדמות', 2); return;
   }
   if (next > P.grow && !growFits(cfg.sizes[next])) { toast('כאן צפוף מדי לגדול. צאו למקום פתוח! ✨', 3); return; }
   P.growAnim = { from: growSize(), to: cfg.sizes[next], t: 0, level: next, swapped: false };
+  if(P.c.id==='godzilla' && next>P.grow){
+    const f=168-next*14;
+    sfx(f,.93,'sawtooth',.065,-f*.64);
+    sfx(f*.51,1.25,'triangle',.14,-f*.31);
+    sfx(f*1.97,.54,'sawtooth',.034,f*.83);
+  }
   if(cfg.titan && (next>=(cfg.titanLevel??max) || P.m.base)) {
     P.growAnim.enlarge=!!P.m.base && next>P.grow;
     P.growAnim.titan=true;
@@ -4629,7 +4754,7 @@ function updateGrow(dt) {
     const shrinking = g.to < g.from;
     g.t = Math.min(1, g.t + dt / (g.titan ? 2.1 : P.c.resize ? (Math.max(g.from,g.to)>18 ? 1.45 : 0.68) : shrinking ? SHRINK_SECONDS : 0.9));
     const k = g.t;
-    if ((P.c.resize || g.titan) && g.level===growMax() && !shrinking && Math.hypot(P.vel.x,P.vel.z)<0.1)
+    if (P.c.id!=='godzilla' && (P.c.resize || g.titan) && g.level===growMax() && !shrinking && Math.hypot(P.vel.x,P.vel.z)<0.1)
       P.yaw = lerpAngle(P.yaw,camYaw,1-Math.exp(-dt*5));
     let ease;
     if (g.titan) {
@@ -4721,7 +4846,9 @@ function refreshGrowButton() {
   const max = growMax(), lvl = P.growAnim ? P.growAnim.level : P.grow || 0;
   const dots = '●'.repeat(lvl) + '○'.repeat(max - lvl);
   if (P.c.resize) {
-    b.textContent = lvl === max ? '⚡ מגה ×60' : lvl === max-1 ? '⚡ להפוך למגה ונום' : '⬆️ לגדול  ' + dots;
+    b.textContent = P.c.id==='godzilla'
+      ? (lvl===max?'גודל מרבי ×300':'לגדול ×'+growCfg().sizes[lvl+1])
+      : lvl === max ? '⚡ מגה ×60' : lvl === max-1 ? '⚡ להפוך למגה ונום' : '⬆️ לגדול  ' + dots;
     b.disabled = !!P.growAnim || lvl === max;
     b.classList.toggle('max',lvl === max);
     return;
@@ -4747,7 +4874,7 @@ function refreshPlayerArmor() {
     if(!touchMode)$('charPow').textContent+= ' • '+actName()+' '+next.name;
     return;
   }
-  if(!cosmic.ready)$('tAct').textContent='פעולה';
+  if(!cosmic.ready)$('tAct').textContent=P.c.resize?'להקטין':'פעולה';
   $('charName').textContent = canGrow() && P.grow ? growNameAt(P.grow) : tony ? ARMOR_NAMES[P.armor] : P.c.name;
   $('charPow').textContent = P.m.base && P.c.id==='patrick' ? '💥 קפצו כדי להרעיד את העיר' :
     P.m.base ? (isHulkbuster() ? '🚀 החזיקו קפיצה להפעלת המנועים' : '🫧 קפיצה כפולה וריחוף') :
@@ -5054,7 +5181,7 @@ let AC = null;
 const soundSettings = GameTools.audioSettings();
 const padViewer = GameTools.gamepadView([
   ['סטיק שמאלי / חיצים','תנועה'],['סטיק ימני','סיבוב והטיית מצלמה'],['A','קפיצה / טיסה'],
-  ['X','פעולה'],['B','הלק באסטר: לגדול (אחרים: פעולה)'],['Y','בחירת דמות'],['LB / LT · RB','דמות קודמת / הבאה'],['RT','הלק באסטר • החזיקו וכוונו עם הסטיק הימני'],
+  ['X',freeExplore?'פעולה או הקטנה של גודזילה וונום':'פעולה'],['B',freeExplore?'גדילה או פעולה':'הלק באסטר: לגדול (אחרים: פעולה)'],['Y','בחירת דמות'],['LB / LT · RB','דמות קודמת / הבאה'],['RT','הלק באסטר • החזיקו וכוונו עם הסטיק הימני'],
   ...(freeExplore ? [['View','מפת העיר']] : [['View','הדרכה'],['R3','בקשת עזרה']]),
   ['Menu','עצירה'],
 ]);
@@ -5559,7 +5686,8 @@ function updatePlayer(dt) {
       Math.hypot(P.pos.x - STARK_TOWER.x, P.pos.z - STARK_TOWER.z) < 11)
     hint = 'היכנסו למגדל סטארק דרך הלובי.';
   if (!hint && c.resize && !P.growAnim && !touchMode)
-    hint = P.grow === growMax() ? '' : P.grow === growMax()-1 ? `⚡ לחצו ${growName()} כדי להפוך למגה ונום` :
+    hint = c.id==='godzilla' ? (P.grow===growMax()?'':growName()+' לגדול  •  ')+actName()+' להקטין' :
+      P.grow === growMax() ? '' : P.grow === growMax()-1 ? `⚡ לחצו ${growName()} כדי להפוך למגה ונום` :
       padOn ? 'B לגדול • X להקטין' : 'G לגדול • E להקטין';
   if (!hint && growCfg()?.titan && !P.growAnim && !touchMode && P.grow===growMax()-1)
     hint = `לחצו ${c.growX?actName():growName()} כדי להפוך ל${growNameAt(growMax())}`;
@@ -5591,6 +5719,10 @@ function updatePlayer(dt) {
     plazaFort.update(dt,landed);
     citadel.update(dt);
     if(landed){
+      if(c.id==='godzilla'){
+        sfx(92,.32,'triangle',.095,-61);
+        if(big>=10)burstSparkle(P.pos.x,P.pos.y+.2,P.pos.z,14,['#a6f7ff','#5acbff','#ffe49e']);
+      }
       impactLife=0.32;
       impactGlow.position.copy(P.pos);
       impactGlow.position.y+=0.24;
@@ -5620,6 +5752,10 @@ function updatePlayer(dt) {
   if(!m.emitters?.length || P.growAnim)cosmic.pose=0;
   m.root.position.copy(P.pos);
   m.root.rotation.y = lerpAngle(P.yaw,camYaw+0.58,cosmic.pose);
+  if(m.reveal){
+    if(velocity>.01)m.reveal=Math.max(0,m.reveal-dt*3.4);
+    m.root.rotation.y+=m.reveal*2.18;
+  }
   P.celebrate = Math.max(0, P.celebrate - dt);
   animateCharacter(m, dt, {
     speed: velocity / (1 + megaAmount()*11), ground: P.onGround, vy: P.vel.y, flight: P.flying && canFly(),
@@ -6150,7 +6286,8 @@ function updateCamera(dt) {
   const reefView=freeExplore && !giantWalk() ? 1-THREE.MathUtils.smoothstep(
     Math.hypot(P.pos.x-CITY.reef.x,P.pos.z-CITY.reef.z),2,21) : 0;
   const extra=reefView*Math.max(0,Math.min(100,39/camera.aspect)-camDist*zoom);
-  const d = THREE.MathUtils.lerp((camDist*zoom+extra)*(1+dash*0.45+cosmic.pose*(portrait?0.25:0.22)), wideDistance, indoorView);
+  const tailSpace=P.c.id==='godzilla'?1.12:1;
+  const d = THREE.MathUtils.lerp((camDist*zoom*tailSpace+extra)*(1+dash*0.45+cosmic.pose*(portrait?0.25:0.22)), wideDistance, indoorView);
   let radius=0;
   if(freeExplore){
     aerialView = d > (aerialView ? 112 : 135);
@@ -6378,12 +6515,19 @@ function travelToPlace(place) {
   const {x,y=0,z,yaw,pitch}=place;
   leavePlanet();
   if(place===CITY.fort){
-    const prior=P.c.id==='hulk' && P.grow===6 ? 6 : 5;
-    if(P.c.id!=='hulk' || !P.m.base || P.growAnim || P.grow!==prior){
-      pickSel=CHARS.findIndex(c=>c.id==='hulk');
-      setCharacter(pickSel,true);
-      swapHulkbusterModel(true);toggleTitan(true);P.m.assemble(1);
-      P.grow=prior;applyGrowScale(GROW_SETS.hulk.sizes[prior]);refreshPlayerArmor();
+    if(P.c.id==='godzilla'){
+      P.growAnim=null;
+      P.grow=Math.max(4,P.grow);
+      applyGrowScale(growCfg().sizes[P.grow]);
+      refreshPlayerArmor();
+    }else{
+      const prior=P.c.id==='hulk' && P.grow===6 ? 6 : 5;
+      if(P.c.id!=='hulk' || !P.m.base || P.growAnim || P.grow!==prior){
+        pickSel=CHARS.findIndex(c=>c.id==='hulk');
+        setCharacter(pickSel,true);
+        swapHulkbusterModel(true);toggleTitan(true);P.m.assemble(1);
+        P.grow=prior;applyGrowScale(GROW_SETS.hulk.sizes[prior]);refreshPlayerArmor();
+      }
     }
     citadel.restore();camPitch=pitch;camZoom=1;
     toastT=0;
@@ -6425,11 +6569,21 @@ function configureFreeExplore() {
   document.body.classList.add('free-explore');
   document.title = $('menuTitle').textContent = 'טיול חופשי בעיר';
   $('exploreIntro').classList.remove('hidden');
+  $('monsterTrip').classList.add('focusable');
+  $('monsterTrip').onclick=()=>{
+    initAudio();
+    pickSel=CHARS.findIndex(c=>c.id==='godzilla');
+    startPlay(CITY.castle);
+  };
   $('planetTrip').onclick=nextPlanet;
   $('dawnTrips').classList.remove('hidden');
   for(const [id,place] of [['giantTrip',CITY.fort],['reefTrip',CITY.reef],['castleTrip',CITY.castle],['skyTrip',CITY.deck]]){
     $(id).classList.add('focusable');
-    $(id).onclick=()=>{initAudio();startPlay(place);};
+    $(id).onclick=()=>{
+      initAudio();
+      if(place===CITY.fort)pickSel=CHARS.findIndex(c=>c.id==='hulk');
+      startPlay(place);
+    };
   }
   $('bMap').classList.remove('hidden');
   $('bReset').classList.add('hidden');
@@ -6464,7 +6618,8 @@ function startPlay(destination) {
       camYaw = Math.atan2(P.pos.x - BUD.step.x, P.pos.z - BUD.step.z);
       P.yaw = camYaw + PI;
     }
-    buddySay(trip===CITY.fort?'רוצו דרך הטירה!':trip===CITY.reef?'ברוכים הבאים לרחוב האננס!':trip===CITY.deck?'הביטו מעל המגדלים וחפשו כוכב לכת עם טבעות!':
+    buddySay(P.c.id==='godzilla' && trip===CITY.castle?'גדלו עד פי 300 או רוצו אל הטירה!':
+      trip===CITY.fort?'רוצו דרך הטירה!':trip===CITY.reef?'ברוכים הבאים לרחוב האננס!':trip===CITY.deck?'הביטו מעל המגדלים וחפשו כוכב לכת עם טבעות!':
       freeExplore ? (!trip && P.c.id==='sonic'?'בכיכר טיימס מחכה לכם טירת קוביות!':'רוצו ישר לתוך טירת הקוביות ותראו איך היא נבנית מחדש!')
       : BUD.target ? BUDDY_INVITATION
         : BUD.guide ? 'איזה צוות! אספנו את כל האוצרות! 🎉' : 'אפשר להפעיל את ההדרכה בכל רגע.', 4.5);
@@ -6528,7 +6683,7 @@ function makePortraits() {
   for (const c of CHARS) {
     const m = c.build();
     if (c.id === 'venom') m.elbows.forEach(elbow => elbow.rotation.x = -0.55);
-    m.root.rotation.y = c.id === 'hulk' ? 0.38 : 0.29; sc.add(m.root);
+    m.root.rotation.y = c.id==='godzilla' ? .82 : c.id === 'hulk' ? 0.38 : 0.29; sc.add(m.root);
     const distance = c.id === 'hulk' ? m.h * 2.28 + 0.91 : m.h * 2.12 + 0.91;
     cam.position.set(0, m.h * 0.55, distance); cam.lookAt(0, m.h * 0.5, 0);
     r.render(sc, cam); c.portrait = r.domElement.toDataURL(); sc.remove(m.root);
@@ -6548,7 +6703,7 @@ if(freeExplore){
 load();
 const requestedHero = new URLSearchParams(location.search).get('hero');
 const requestedForm = Math.max(0,['normal','super','hyper'].indexOf(new URLSearchParams(location.search).get('form')));
-if (freeExplore && ['venom','sponge','hulk','patrick','sonic'].includes(requestedHero))
+if (freeExplore && ['venom','sponge','hulk','patrick','sonic','godzilla'].includes(requestedHero))
   P.ci = CHARS.findIndex(c => c.id === requestedHero);
 buildWorld();
 const citadel=freeExplore?makeCitadel():null;
