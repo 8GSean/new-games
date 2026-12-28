@@ -676,77 +676,177 @@ function minifig(o) {
   if (o.flames) addFlames(model, [[legs[0], 0, -0.77, 0.04], [legs[1], 0, -0.77, 0.04]]);
   return model;
 }
-const HEART_SHAPE = (() => {
-  const s = new THREE.Shape();
-  s.moveTo(0, -0.5);
-  s.bezierCurveTo(-0.15, -0.32, -0.55, -0.12, -0.5, 0.18);
-  s.bezierCurveTo(-0.45, 0.48, -0.08, 0.5, 0, 0.24);
-  s.bezierCurveTo(0.08, 0.5, 0.45, 0.48, 0.5, 0.18);
-  s.bezierCurveTo(0.55, -0.12, 0.15, -0.32, 0, -0.5);
-  return s;
-})();
-const HEART_GEO = (() => { const g = new THREE.ExtrudeGeometry(HEART_SHAPE, { depth: 0.5, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, -0.25); return g; })();
-function buildRoboHeart() {
-  const face = headTex('#b3142a', g => {
-    // Determined robot visor: a dark angular band with sharp, glowing eyes under stern brows.
-    g.fillStyle = '#2a1620';
-    g.beginPath(); g.moveTo(-170, -64); g.lineTo(170, -64); g.lineTo(140, 40); g.lineTo(40, 70); g.lineTo(-40, 70); g.lineTo(-140, 40); g.closePath(); g.fill();
-    g.shadowColor = '#ff6fb0'; g.shadowBlur = 22;
-    for (const s of [-1, 1]) {
-      g.fillStyle = '#ffe3f1';
-      g.beginPath(); g.moveTo(s * 18, -14); g.lineTo(s * 118, -36); g.lineTo(s * 104, 2); g.lineTo(s * 26, 10); g.closePath(); g.fill();
+// Heartbreaker • Mark XVII. Bake rigid panels once per joint. Portraits
+// and later suit changes share the buffers, but have independent poses.
+let heartRig;
+function forgeHeartbreaker(){
+  const root=new THREE.Group();
+  function joint(parent,name,x,y,z){
+    const g=new THREE.Group();g.name=name;parent.add(g);g.position.set(x,y,z);return g;
+  }
+  const body=joint(root,'shell',0,0,0),head=joint(body,'mask',0,2.98,0);
+  const red='#bc1929',wine='#690f24',hot='#e42f31',gold='#eaa344',light='#ffd47b',
+    copper='#a46228',steel='#a5afbe',black='#191725',gun='#424151',ice='#93eeff',white='#f6ffff';
+  const torus=new THREE.TorusGeometry(.5,.046,8,40);
+  function piece(p,c,geo,x,y,z,w,h,d,rz=0,rx=0,ry=0){
+    const m=mesh(geo,mat(c),p,x,y,z,w,h,d);m.rotation.set(rx,ry,rz);return m;
+  }
+  const plate=(p,c,...args)=>piece(p,c,armorPlate,...args);
+  const egg=(p,c,...args)=>piece(p,c,GEO.sph,...args);
+  const tube=(p,c,...args)=>piece(p,c,GEO.cyl,...args);
+  const disc=(p,c,x,y,z,w,d)=>tube(p,c,x,y,z,w,d,w,0,PI/2);
+  function panel(p,c,z,points,depth=.05,bevel=.012){
+    const shape=new THREE.Shape(points.map(([x,y])=>new THREE.Vector2(x,y)));
+    const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelSize:bevel,bevelThickness:bevel,bevelSegments:1});
+    piece(p,c,geo,0,0,z-depth,1,1,1);
+  }
+  // Helmet with a recessed brow, split cheeks and inset jaw.
+  egg(head,wine,0,0,0,.476,.602,.419);
+  plate(head,red,0,.044,-.015,.426,.48,.424);
+  plate(head,black,0,-.035,.191,.43,.34,.115);
+  panel(head,gold,.244,[[-.2,.155],[-.128,.246],[-.071,.113],[.071,.113],[.128,.246],[.2,.155],[.176,.034],[0,.002],[-.176,.034]]);
+  panel(head,light,.255,[[-.174,-.044],[0,-.068],[.174,-.044],[.113,-.175],[.077,-.204],[-.077,-.204],[-.113,-.175]]);
+  panel(head,red,.232,[[-.085,.278],[.085,.278],[.055,.147],[-.055,.147]]);
+  plate(head,black,0,-.166,.269,.178,.019,.018);
+  plate(head,copper,0,-.226,.201,.157,.065,.078);
+  tube(body,gun,0,2.677,0,.34,.26,.34);
+  egg(body,wine,0,2.2,0,1.14,1.03,.66);
+  plate(body,black,0,2.316,.023,1.02,.51,.54);
+  egg(body,copper,0,2.276,.203,1.06,.87,.5);
+  panel(body,gold,.371,[[-.42,2.37],[0,2.67],[.42,2.37],[.31,2.095],[.116,1.885],[-.116,1.885],[-.31,2.095]]);
+  tube(body,black,0,1.816,0,.79,.664,.521);
+  for(let i=0;i<3;i++){
+    const y=1.91-.146*i,w=.299-i*.018;
+    panel(body,i===0?light:gold,.324-i*.019,[[-w,y+.059],[0,y+.01],[w,y+.059],[w-.046,y-.05],[0,y-.109],[.046-w,y-.05]],.147);
+    plate(body,wine,0,y,-.237,.57,.111,.13);
+  }
+  plate(body,wine,0,1.421,0,.75,.257,.47);
+  panel(body,red,.264,[[-.19,1.503],[.19,1.503],[.101,1.301],[-.101,1.301]]);
+  // Oversized concentric RT aperture and radial indexing marks.
+  const core=joint(body,'reactor',0,2.336,.398);
+  for(const [c,z,w,d] of [[black,0,.637,.104],[gold,.058,.59,.074],[gun,.103,.505,.044],
+      [steel,.129,.454,.037],[black,.15,.394,.034],[ice,.173,.348,.036],[white,.193,.281,.018]])
+    disc(core,c,0,0,z,w,d);
+  piece(core,light,torus,0,0,.096,.545,.545,.545);
+  const iris=joint(core,'iris',0,0,.155);
+  for(let j=0;j<24;j++){
+    const a=j*PI/12;
+    plate(iris,j%3?black:ice,.215*Math.sin(a),.215*Math.cos(a),0,.014,.034,.012,-a);
+  }
+  disc(body,gun,0,2.337,-.319,.408,.099);
+  disc(body,gold,0,2.337,-.378,.321,.035);
+  disc(body,black,0,2.337,-.4,.266,.033);
+  disc(body,ice,0,2.337,-.421,.191,.021);
+  for(const s of [-1,1]){
+    const side=(p,c,z,pts,d,b)=>panel(p,c,z,pts.map(([x,y])=>[s*x,y]),d,b);
+    tube(head,gun,s*.232,.012,0,.193,.068,.193,PI/2);
+    tube(head,gold,s*.269,.012,0,.126,.021,.126,PI/2);
+    side(head,ice,.26,[[.036,-.023],[.17,.006],[.148,-.025],[.058,-.049]],.017,.003);
+    side(head,red,.222,[[.206,-.027],[.157,-.159],[.082,-.25],[.169,-.21],[.22,-.119]]);
+    plate(head,gold,s*.177,.177,.046,.065,.13,.307,s*.31);
+    plate(head,wine,s*.125,.007,-.233,.13,.346,.052,-s*.14);
+    for(let j=0;j<3;j++)plate(head,gun,s*.12,-.107+j*.049,-.268,.091,.023,.022);
+    plate(body,red,s*.34,1.756,0,.162,.427,.414,-s*.12);
+    side(body,gold,.359,[[.231,2.539],[.389,2.648],[.562,2.485],[.52,2.292],[.326,2.318]],.22);
+    side(body,gold,.353,[[.33,2.26],[.516,2.241],[.449,2.112],[.222,1.925],[.128,1.92],[.29,2.104]],.21);
+    plate(body,black,s*.282,2.035,.398,.066,.256,.052,-s*.69);
+    for(let j=0;j<3;j++)plate(body,steel,s*(.238+j*.041),1.99+j*.046,.431,.054,.018,.016,-s*.69);
+    plate(body,gun,s*.341,2.614,.148,.184,.297,.324,-s*.49);
+    plate(body,steel,s*.341,2.637,.168,.128,.252,.305,-s*.49);
+    // Dorsal exhaust vanes visible in the chase camera.
+    plate(body,red,s*.337,2.302,-.285,.229,.628,.194,-s*.32);
+    plate(body,gold,s*.355,2.371,-.392,.109,.395,.032,-s*.32);
+    for(let i=0;i<4;i++)plate(body,gun,s*(.29+i*.024),2.205+i*.073,-.417,.16,.043,.037,s*.13);
+    plate(body,ice,s*.304,2.15,-.4,.097,.032,.036);
+    const arm=joint(body,'arm'+s,s*.669,2.466,0);
+    egg(arm,black,0,-.046,0,.467,.408,.538);
+    plate(arm,wine,s*.027,.06,0,.456,.184,.563,-s*.39);
+    plate(arm,red,s*.027,.102,0,.451,.163,.548,-s*.39);
+    plate(arm,hot,s*.054,.143,.265,.273,.035,.03,-s*.39);
+    tube(arm,steel,0,-.284,0,.36,.253,.372);
+    egg(arm,red,0,-.224,.063,.345,.305,.334);
+    tube(arm,gun,0,-.455,0,.29,.185,.295);
+    tube(arm,gold,0,-.451,0,.3,.05,.3);
+    plate(arm,wine,0,-.713,0,.306,.438,.32);
+    plate(arm,red,s*.048,-.683,.041,.29,.397,.294,-s*.084);
+    plate(arm,hot,s*.133,-.659,.163,.048,.27,.041);
+    plate(arm,wine,s*.062,-.672,.197,.077,.261,.022,-s*.084);
+    plate(arm,steel,s*.062,-.744,.213,.031,.074,.014);
+    plate(arm,gun,s*.049,-.681,-.171,.141,.265,.044);
+    plate(arm,ice,s*.049,-.661,-.199,.044,.172,.019);
+    tube(arm,gun,0,-.938,0,.282,.095,.29);
+    plate(arm,red,0,-1.062,0,.319,.217,.315);
+    for(let j=0;j<4;j++)plate(arm,gold,(j-1.5)*.066,-1.074,.152,.05,.146,.074);
+    disc(arm,ice,0,-1.169,0,.135,.046).rotation.x=0;
+    const leg=joint(body,'leg'+s,s*.254,1.393,0);
+    egg(leg,wine,0,-.298,0,.418,.793,.408);
+    plate(leg,red,s*.022,-.26,.017,.38,.525,.443,-s*.074);
+    plate(leg,hot,s*.154,-.26,.242,.057,.372,.034,-s*.074);
+    plate(leg,wine,-s*.123,-.357,.241,.044,.234,.032,-s*.074);
+    plate(leg,wine,0,-.313,-.222,.245,.325,.045);
+    plate(leg,gun,0,-.42,-.252,.179,.043,.027);
+    plate(leg,gold,0,-.065,.235,.314,.052,.04,s*.106);
+    tube(leg,gun,0,-.663,0,.423,.224,.42);
+    egg(leg,red,0,-.648,.167,.351,.335,.234);
+    plate(leg,black,0,-.701,.277,.117,.028,.024);
+    egg(leg,red,0,-.973,-.018,.387,.602,.421);
+    plate(leg,wine,0,-1.079,0,.312,.412,.371);
+    side(leg,gold,.249,[[-.144,-.8],[.144,-.8],[.098,-.965],[.017,-1.202],[-.089,-.986]],.14);
+    plate(leg,copper,0,-.918,.267,.04,.143,.021);
+    plate(leg,gold,0,-1.209,.141,.249,.124,.184);
+    plate(leg,red,0,-1.28,.065,.381,.149,.583);
+    plate(leg,black,0,-1.358,.067,.399,.065,.604);
+    plate(leg,steel,0,-.941,-.251,.207,.052,.043);
+  }
+  const armor=new THREE.MeshPhongMaterial({vertexColors:true,shininess:38,specular:0x74605b});
+  const lamp=new THREE.MeshBasicMaterial({vertexColors:true});
+  function bake(g){
+    const batches=[[],[]];
+    for(const m of [...g.children]){
+      if(m.isGroup){bake(m);continue;}
+      const c=m.material.color;
+      const out=batches[Number(c.getHex()===0x93eeff||c.getHex()===0xf6ffff)];
+      m.updateMatrix();
+      const geo=(m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()).applyMatrix4(m.matrix);
+      const {position,normal}=geo.attributes;
+      for(let j=0;j<position.count;j++)out.push(position.getX(j),position.getY(j),position.getZ(j),normal.getX(j),normal.getY(j),normal.getZ(j),c.r,c.g,c.b);
+      g.remove(m);
     }
-    g.shadowBlur = 0;
-    g.strokeStyle = '#f2c75a'; g.lineWidth = 10; g.lineCap = 'round';
-    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 14, -40); g.lineTo(s * 128, -60); g.stroke(); }
-    g.strokeStyle = '#ff6fb0'; g.lineWidth = 6;
-    g.beginPath(); g.moveTo(-34, 46); g.lineTo(34, 46); g.stroke();
-    g.strokeStyle = 'rgba(242,199,90,0.8)'; g.lineWidth = 5;
-    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 150, 10); g.lineTo(s * 190, 60); g.stroke(); }
-  });
-  const m = minifig({ flames: true, motion: 'armor', legs: '#b3142a', feet: '#e0b24a', hips: '#3b2a35', torso: '#b3142a',
-    arms: '#b3142a', hands: '#e0b24a', headColor: '#b3142a', gold: '#e8bf55', face });
-  const glow = mat('#ffd6ea', false, { emissive: 0xff4f9a, shininess: 140 });
-  const gold = mat('#f2c75a', false, { shininess: 140, specular: 0xffffff });
-  const deepRed = mat('#7d0f22', false, { shininess: 110, specular: 0xff8a9a });
-  const dark = mat('#2f2530', false, { shininess: 90, specular: 0x777777 });
-  const plate = (mt, parent, x, y, z, w, h, d) => mesh(armorPlate, mt, parent, x, y, z, w, h, d);
-  // Chest: heart core inside layered gold chevron plates.
-  plate(dark, m.body, 0, 1.47, 0.19, 0.5, 0.42, 0.06);
-  for (const s of [-1, 1]) {
-    plate(gold, m.body, s * 0.17, 1.28, 0.2, 0.16, 0.2, 0.06).rotation.z = s * 0.5;
-    plate(deepRed, m.body, s * 0.2, 1.6, 0.19, 0.14, 0.12, 0.06).rotation.z = s * -0.4;
+    batches.forEach((data,i)=>{
+      if(!data.length)return;
+      const geo=new THREE.BufferGeometry(),buffer=new THREE.InterleavedBuffer(new Float32Array(data),9);
+      ['position','normal','color'].forEach((attr,j)=>geo.setAttribute(attr,new THREE.InterleavedBufferAttribute(buffer,3,j*3)));
+      const m=mesh(geo,i?lamp:armor,g);m.castShadow=m.receiveShadow=!i;
+    });
   }
-  mesh(HEART_GEO, gold, m.body, 0, 1.47, 0.215, 0.4, 0.4, 0.12);
-  const heart = mesh(HEART_GEO, glow, m.body, 0, 1.475, 0.25, 0.28, 0.28, 0.1);
-  for (let i = 0; i < 3; i++) plate(i === 1 ? glow : dark, m.body, 0, 1.0 + i * 0.07, 0.205, 0.3 - i * 0.04, 0.03, 0.04);
-  // Head: a swept crest fin and gold cheek guards.
-  for (let i = 0; i < 3; i++) plate(i === 1 ? gold : deepRed, m.body, 0, 2.38 - i * 0.02, 0.1 - i * 0.14, 0.07, 0.12 + i * 0.03, 0.16);
-  for (const s of [-1, 1]) plate(gold, m.body, s * 0.27, 2.06, 0.05, 0.06, 0.22, 0.24).rotation.z = s * 0.12;
-  m.arms.forEach((arm, i) => {
-    const s = i ? 1 : -1;
-    // Big layered shoulder armor.
-    plate(deepRed, arm, s * 0.08, 0.06, 0, 0.34, 0.16, 0.38).rotation.z = s * -0.35;
-    plate(gold, arm, s * 0.14, 0.12, 0, 0.26, 0.07, 0.3).rotation.z = s * -0.45;
-    plate(dark, arm, s * 0.2, -0.02, 0, 0.12, 0.12, 0.3).rotation.z = s * -0.2;
-    // Gauntlet with a glowing stripe.
-    plate(gold, arm, s * 0.1, -0.45, 0.02, 0.26, 0.2, 0.3);
-    plate(glow, arm, s * 0.1, -0.45, 0.175, 0.06, 0.15, 0.02);
-  });
-  m.legs.forEach((leg, i) => {
-    const s = i ? 1 : -1;
-    plate(gold, leg, 0, -0.32, 0.22, 0.3, 0.16, 0.08);
-    plate(dark, leg, s * 0.17, -0.42, 0, 0.05, 0.4, 0.34);
-    plate(glow, leg, s * 0.195, -0.42, 0, 0.02, 0.28, 0.06);
-    plate(deepRed, leg, 0, -0.08, 0.215, 0.32, 0.12, 0.06);
-  });
-  // Back: twin swept fins with glowing edges.
-  for (const s of [-1, 1]) {
-    const fin = plate(deepRed, m.body, s * 0.2, 1.62, -0.24, 0.12, 0.5, 0.1); fin.rotation.z = s * -0.45;
-    const edge = plate(glow, m.body, s * 0.27, 1.72, -0.29, 0.03, 0.32, 0.03); edge.rotation.z = s * -0.45;
-  }
-  m.heartLight = heart;
-  return m;
+  bake(root);return root;
+}
+function buildRoboHeart(){
+  const root=(heartRig ||= forgeHeartbreaker()).clone();
+  const get=id=>root.getObjectByName(id);
+  const body=get('shell'),head=get('mask'),arms=[get('arm-1'),get('arm1')],legs=[get('leg-1'),get('leg1')];
+  const iris=get('iris'),core=get('reactor');
+  const halo=pickupGlow(core,'#5cdcff',0,.83);halo.position.z=.219;
+  const rear=pickupGlow(body,'#49caff',2.337,.45);rear.position.z=-.444;
+  const wave=mesh(new THREE.TorusGeometry(1,.022,6,48),new THREE.MeshBasicMaterial({
+    color:0x9deeff,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
+  }),core,0,0,.226);
+  wave.visible=wave.castShadow=wave.receiveShadow=false;
+  const suit={root,body,arms,legs,head,h:3.3,r:.56,motion:'armor',reveal:1,
+    titanMotion(pose,t,cheer,ease){
+      const pulse=Math.max(0,1-(t-heartPulseAt)/.68);
+      const strength=reducedMotion.matches?0:pulse;
+      halo.scale.setScalar(.79+.06*Math.sin(t*4)+strength*1.05);
+      rear.scale.setScalar(.46+strength*.72+pose.flight*.22);
+      iris.rotation.z=t*.22-strength*1.27;
+      wave.visible=strength>0;
+      wave.scale.setScalar(.22+(1-strength)*1.15);wave.material.opacity=strength;
+      wave.position.z=.22+(1-strength)*.49;
+      body.rotation.x-=.11*strength;
+      arms.forEach((a,i)=>a.rotation.z+=(i?1:-1)*(.12+.15*strength)*ease);
+    }};
+  addFlames(suit,legs.map(l=>[l,0,-1.37,0]),1.14);
+  return suit;
 }
 function buildSponge() {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
@@ -1505,7 +1605,7 @@ const CHARS = [
   { id: 'hulk', name: 'הלק באסטר', speed: 8, jump: 12.5, strong: true, fly: true, flyHigh: true, pow: '🚀 טיסה ומגה סופר הלק באסטר', build: buildHulkbuster },
   { id: 'mk34', name: 'מארק 34', speed: 8.5, jump: 13, fly: true, strong: true, pow: '✈️ טס בלי הגבלה • 💪 חזק', build: iron({ motion: 'worker', armScale: [1, 1.7], legs: '#a8141c', feet: '#a8b0b8', hips: '#a8b0b8', torso: '#a8141c', arms: '#a8b0b8', hands: '#c3c9cf', headColor: '#a8141c', gold: '#b8c0c8' }) },
   { id: 'mk43', name: 'מארק 43', speed: 9.5, jump: 13.5, fly: true, flyFast: true, pow: '✈️ טס הכי מהר בלי הגבלה', build: iron({ motion: 'agile', legs: '#b0101a', feet: '#f0c040', hips: '#f0c040', torso: '#b0101a', arms: '#f0c040', hands: '#b0101a', headColor: '#b0101a', gold: '#f0c040' }) },
-  { id: 'roboHeart', name: 'רובו-לב', speed: 9, jump: 13, fly: true, heartPulse: true, pow: '✈️ טס • 💗 פעולה = דופק לב משמח', build: buildRoboHeart },
+  { id: 'roboHeart', name: 'הארטברייקר • מארק 17', speed: 9, jump: 13, fly: true, heartPulse: true, pow: 'טיסה • פעימת אנרגיה לאיסוף אוצרות', build: buildRoboHeart },
   { id: 'patrick', name: 'פטריק', speed: 8, jump: 12.5, strong: true, growX: true, pow: '💪 גדלו והפכו לפטריק החזק', build: buildPatrick },
   { id: 'greenGiant', name: 'הענק הירוק', speed: 8, jump: 13, strong: true, growX: true, pow: '🟢 פעולה = לגדול • 💪 חזק', build: buildGreenGiant },
   { id: 'banner', name: 'ברוס באנר', speed: 9.8, jump: 12.5, shift: 'greenHulk', pow: '🟢 פעולה הופכת להאלק', build: buildBanner },
@@ -4879,13 +4979,13 @@ function growHulkbuster(direction = 1) {
   }
   refreshPlayerArmor();
 }
-// Robo-Heart's heart pulse: a pink ring that pulls nearby coins in.
+// Heartbreaker keeps the original treasure pulse.
 let heartPulseAt = -10;
 function heartPulse() {
   if (time - heartPulseAt < 1.2) return;
   heartPulseAt = time;
-  showHulkPulse(P.pos.y, '#ff7ab6');
-  burstSparkle(P.pos.x, P.pos.y + 1.5, P.pos.z, 26, ['#ff7ab6', '#ffd6ea', '#ffffff', '#ffcf3a']);
+  showHulkPulse(P.pos.y, '#6cecff');
+  burstSparkle(P.pos.x, P.pos.y + 2.33, P.pos.z, 26, ['#72ccff', '#baffff', '#ffffff', '#ffcf3a']);
   [523, 659, 784].forEach((f, i) => setTimeout(() => sfx(f, 0.16, 'sine', 0.06), i * 80));
   let n = 0;
   for (const s of studs) {
@@ -4901,8 +5001,8 @@ function heartPulse() {
   let happy = 0;
   for (const f of flowers) if (Math.hypot(f.x - P.pos.x, f.z - P.pos.z) < 14) { f.spin = 1.5; happy++; }
   for (const gi of giants) if (Math.hypot(gi.x - P.pos.x, gi.z - P.pos.z) < 25) { talk(gi, 'גם אני שולח לך לב! 💗', 3); happy++; }
-  if (n) { toast(`💗 דופק הלב אסף ${n} אוצרות!`, 1.8); saveSoon(); }
-  else toast(happy ? '💗 בום-בום! כולם שמחים!' : '💗 בום-בום!', 1.4);
+  if (n) { toast(`⚡ גל האנרגיה אסף ${n} אוצרות!`, 1.8); saveSoon(); }
+  else toast(happy ? '💗 בום-בום! כולם שמחים!' : '⚡ פעימת אנרגיה!', 1.4);
 }
 // Shrinking sheds layers: armor plates peel off, drift away spinning and fade into sparkles
 // (the Hulk and others shed glowing flakes instead).
@@ -5046,7 +5146,6 @@ function updateGrow(dt) {
       refreshPlayerArmor();
     }
   }
-  if (P.m.heartLight) P.m.heartLight.scale.setScalar(0.28 * (1 + Math.max(0, Math.sin(time * 6)) * 0.18 + Math.max(0, 1 - (time - heartPulseAt) * 2) * 0.6));
   const auraColor = isHulkbuster() && P.grow===6 ? '#67f7ff' : P.m.isSuper ? '#ffd84a' : (growCfg()?.aura && P.grow === growMax() && !P.growAnim) ? growCfg().aura : null;
   superAura.visible = !!auraColor;
   if (superAura.visible) {
@@ -5950,7 +6049,7 @@ function updatePlayer(dt) {
     if(!touchMode && cosmic.time>=3.6)hint=(hulk && P.grow===5 ? growName()+' לגדול פי שניים  |  ' : '')+actName()+' לייזר לחלל';
     else hint='';
   } else if (!hint && (c.suit || c.shift)) hint = `לחצו ${actName()} כדי ${transformAction()}`;
-  if (!hint && c.heartPulse) hint = `לחצו ${actName()} לדופק לב משמח 💗`;
+  if (!hint && c.heartPulse) hint = `לחצו ${actName()} להפעלת פעימת אנרגיה`;
   if (!hint && c.web && !webZip.target) hint = `לחצו ${actName()} ליד בניין כדי להימשך לגג`;
   if(hulk && !touchMode && !chest.active && !P.growAnim && cosmic.time>=3.65){
     const aimHelp=padOn?'לייזר חזה • החזיקו RT וכוונו בסטיק הימני':'לייזר חזה • החזיקו R וכוונו בחיצים';
@@ -6008,8 +6107,14 @@ function updatePlayer(dt) {
   m.root.rotation.y = lerpAngle(P.yaw,camYaw+0.58,cosmic.pose);
   if(P.c.id==='goku')flight.speed+=(Math.min(1,velocity/55)-flight.speed)*(1-Math.exp(-dt*10));
   if(m.reveal){
-    if(velocity>.01)m.reveal=Math.max(0,m.reveal-dt*3.4);
-    m.root.rotation.y+=m.reveal*2.18;
+    if(P.c.heartPulse){
+      if(m.showYaw===undefined)m.showYaw=camYaw+.28;
+      if(velocity>.01 || P.flying || m.reveal<1)m.reveal=Math.max(0,m.reveal-dt*1.7);
+      m.root.rotation.y=lerpAngle(m.root.rotation.y,m.showYaw,THREE.MathUtils.smoothstep(m.reveal,0,1));
+    }else{
+      if(velocity>.01)m.reveal=Math.max(0,m.reveal-dt*3.4);
+      m.root.rotation.y+=m.reveal*2.18;
+    }
   }
   P.celebrate = Math.max(0, P.celebrate - dt);
   animateCharacter(m, dt, {
@@ -6718,6 +6823,8 @@ function updateCamera(dt) {
     indoorTarget.x+=P.vel.x*lead;
     indoorTarget.z+=P.vel.z*lead;
   }
+  const showcase=P.c.heartPulse && freeExplore && !room ? THREE.MathUtils.smoothstep(P.m?.reveal||0,0,1) : 0;
+  if(showcase)indoorTarget.y=THREE.MathUtils.lerp(indoorTarget.y,P.pos.y+1.69,showcase);
   camTarget.lerp(indoorTarget, blue?1:1-Math.exp(-dt*(10+dash*34)));
   // Tilt the high camera toward the ground but preserve the full orbit controls.
   const raised=camPitch+altitude*.31*(1-clamp((camPitch-.04)/.51,0,1));
@@ -6731,7 +6838,7 @@ function updateCamera(dt) {
     Math.hypot(P.pos.x-CITY.reef.x,P.pos.z-CITY.reef.z),2,21) : 0;
   const extra=reefView*Math.max(0,Math.min(100,39/camera.aspect)-camDist*zoom);
   const tailSpace=P.c.id==='godzilla'?1.12:1;
-  const d = THREE.MathUtils.lerp((camDist*zoom*tailSpace+extra)*(1+dash*0.45+cosmic.pose*(portrait?0.25:0.22)), wideDistance, indoorView);
+  const d = THREE.MathUtils.lerp((THREE.MathUtils.lerp(camDist*zoom*tailSpace+extra,(portrait?5.45:4.45)*camZoom,showcase))*(1+dash*0.45+cosmic.pose*(portrait?0.25:0.22)), wideDistance, indoorView);
   let radius=0,terrainRange=0;
   if(freeExplore){
     aerialView = d > (aerialView ? 112 : 135);
@@ -7078,7 +7185,7 @@ function startPlay(destination) {
       camYaw = Math.atan2(P.pos.x - BUD.step.x, P.pos.z - BUD.step.z);
       P.yaw = camYaw + PI;
     }
-    buddySay(P.c.id==='goku'?'טוסו דרך שבע טבעות לטורבו זהב!':P.c.id==='godzilla' && trip===CITY.castle?'גדלו עד פי 300 או רוצו אל הטירה!':
+    buddySay(P.c.heartPulse?'לחצו על '+actName()+' לאיסוף אוצרות!':P.c.id==='goku'?'טוסו דרך שבע טבעות לטורבו זהב!':P.c.id==='godzilla' && trip===CITY.castle?'גדלו עד פי 300 או רוצו אל הטירה!':
       trip===CITY.fort?'רוצו דרך הטירה!':trip===CITY.reef?'ברוכים הבאים לרחוב האננס!':trip===CITY.deck?'הביטו מעל המגדלים וחפשו כוכב לכת עם טבעות!':
       freeExplore ? (!trip && P.c.id==='sonic'?'בכיכר טיימס מחכה לכם טירת קוביות!':'רוצו ישר לתוך טירת הקוביות ותראו איך היא נבנית מחדש!')
       : BUD.target ? BUDDY_INVITATION
@@ -7170,9 +7277,10 @@ if(freeExplore){
   configureFreeExplore();
 }
 load();
-const requestedHero = new URLSearchParams(location.search).get('hero');
+const heroKey = new URLSearchParams(location.search).get('hero');
+const requestedHero = heroKey==='heartbreaker'?'roboHeart':heroKey;
 const requestedForm = Math.max(0,['normal','super','hyper'].indexOf(new URLSearchParams(location.search).get('form')));
-if (freeExplore && ['venom','sponge','hulk','patrick','sonic','godzilla','goku'].includes(requestedHero))
+if (freeExplore && ['venom','sponge','hulk','patrick','sonic','godzilla','goku','roboHeart'].includes(requestedHero))
   P.ci = CHARS.findIndex(c => c.id === requestedHero);
 buildWorld();
 const citadel=freeExplore?makeCitadel():null;
@@ -7243,7 +7351,7 @@ function frame(now) {
 }
 show('menu');
 const destinationKey=new URLSearchParams(location.search).get('place');
-if(freeExplore && requestedHero==='goku' && !destinationKey)startPlay();
+if(freeExplore && ['goku','roboHeart'].includes(requestedHero) && !destinationKey)startPlay();
 if(freeExplore && ['castle','deck','fort','reef'].includes(destinationKey))startPlay(CITY[destinationKey]);
 // A direct preview shares the same size state as normal growth.
 if(freeExplore && requestedHero==='godzilla' && new URLSearchParams(location.search).get('size')==='300'
